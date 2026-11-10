@@ -198,7 +198,7 @@ function FocusRecap({ totals, total, sellShare, buildShare, sellBuild }) {
 function FeedbackLink() {
   return (
     <div className="feedback-link">
-      <p className="site-disclaimer">Fan project, not affiliated with Naval Ravikant</p>
+      <p className="site-disclaimer">Fan project</p>
       <p className="feedback-link-line">
         Feedback at <span className="feedback-link-address">{FEEDBACK_EMAIL}</span>
       </p>
