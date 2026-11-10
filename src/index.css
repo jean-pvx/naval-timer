@@ -1,0 +1,40 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: #14100c;
+  color: #f5efe6;
+  -webkit-font-smoothing: antialiased;
+  /* auto (not hidden): the fixed layout is sized for the common case, but a
+     genuinely short/zoomed viewport can still scroll to reach content
+     instead of silently clipping it. */
+  overflow-y: auto;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* Visually hidden but still reachable by screen readers — used for the
+   aria-live minute announcements. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
