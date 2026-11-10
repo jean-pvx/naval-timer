@@ -79,6 +79,63 @@
   transition: background 1s ease;
 }
 
+/* Falling leaves after the 3rd Pomodoro (FallingLeaves in App.jsx). Inside
+   .backdrop, just above .backdrop-overlay, so they read as part of the
+   painting, far behind the ring, the tabs and the quote card. Per-leaf depth
+   comes in through --leaf-opacity, --leaf-blur and --leaf-sway.
+   Each leaf falls on its .leaf wrapper and sways and
+   turns on its inner svg, so the two motions combine without fighting. */
+.leaves {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: leaves-in 2.5s ease both;
+}
+
+.leaf {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  animation-name: leaf-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  filter: blur(var(--leaf-blur, 0px));
+  will-change: transform, opacity;
+}
+
+.leaf-shape {
+  display: block;
+  animation-name: leaf-sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+@keyframes leaves-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes leaf-fall {
+  0% { transform: translateY(-8vh); opacity: 0; }
+  8% { opacity: var(--leaf-opacity, 0.6); }
+  85% { opacity: var(--leaf-opacity, 0.6); }
+  100% { transform: translateY(108vh); opacity: 0; }
+}
+
+@keyframes leaf-sway {
+  from { transform: translateX(calc(var(--leaf-sway, 20px) * -1)) rotate(-30deg); }
+  to { transform: translateX(var(--leaf-sway, 20px)) rotate(35deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaves {
+    display: none;
+  }
+}
+
 /* Deliberately no z-index: the tabs live in here but need to sit ABOVE the
    completion scrim, while the ring sits below it. A z-index here would trap
    both in one stacking context and make that impossible. Tree order alone
