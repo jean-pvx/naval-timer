@@ -1,0 +1,790 @@
+/* Per-session accent colors, echoing tones already in the background
+   painting so each phase still feels like part of the same scene. */
+.session-work {
+  --accent: #e3a15c;
+  --accent-glow: rgba(227, 161, 92, 0.55);
+}
+.session-shortBreak {
+  --accent: #7fb6a6;
+  --accent-glow: rgba(127, 182, 166, 0.55);
+}
+.session-longBreak {
+  --accent: #9b8fd1;
+  --accent-glow: rgba(155, 143, 209, 0.55);
+}
+
+/* An app, not a document: drags shouldn't paint highlights across the timer,
+   tabs and report. Pressing in empty space next to the email address made
+   Chromium/Brave anchor the selection on the nearest text ("25:00") and
+   highlight everything down to the address. Only the address and the quotes
+   opt back in, as ordinary selectable text. */
+.app {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.reward-text,
+.activity-quote {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.app {
+  /* Where the fixed .session-tabs sit: halfway between the top edge and
+     where they used to sit in the flex flow above the ring, which was
+     roughly 50dvh - ring/2 - 5.65rem - 1.5 * gap. Shared with .toast. */
+  --tabs-top: max(
+    clamp(1.5rem, 4vh, 3rem),
+    calc((clamp(1.5rem, 4vh, 3rem) + 50dvh - min(36vw, 150px) - 5.65rem - 1.5 * clamp(0.75rem, 2vh, 1.25rem)) / 2)
+  );
+  position: relative;
+  /* min-height, not a fixed height + overflow:hidden: on a viewport too
+     short for the layout (landscape phone with a keyboard up, aggressive
+     zoom), the box grows to fit its content and the page (now scrollable,
+     see index.css) can reach it, instead of silently clipping. */
+  min-height: 100dvh;
+  width: 100vw;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.backdrop-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+  filter: saturate(0.9) brightness(0.78);
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+.backdrop-image-active {
+  opacity: 1;
+}
+
+/* Radial + vertical gradient keeps the center calm and legible while the
+   painting stays visible at the edges, and darkens toward the control bar. */
+.backdrop-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(20, 16, 12, 0.25) 0%, rgba(15, 12, 9, 0.55) 55%, rgba(10, 8, 6, 0.85) 100%),
+    linear-gradient(to bottom, rgba(10, 8, 6, 0.4) 0%, rgba(10, 8, 6, 0.1) 28%, rgba(10, 8, 6, 0.25) 62%, rgba(8, 6, 5, 0.9) 100%);
+  transition: background 1s ease;
+}
+
+/* Deliberately no z-index: the tabs live in here but need to sit ABOVE the
+   completion scrim, while the ring sits below it. A z-index here would trap
+   both in one stacking context and make that impossible. Tree order alone
+   keeps this above .backdrop. */
+.content {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.75rem, 2vh, 1.25rem);
+  /* Top padding clears the fixed .session-tabs, bottom clears .controls. */
+  padding: 6rem 1.5rem calc(var(--tabs-top) + 6rem);
+  text-align: center;
+}
+
+/* Session tabs double as the session label — the active tab is what tells
+   you which phase you're in, so there's no separate heading. Pinned to the
+   upper part of the screen: in the flex flow they sat right on top of
+   Naval's head, and flush to the top edge felt too far away. */
+.session-tabs {
+  position: fixed;
+  top: var(--tabs-top);
+  left: 50%;
+  transform: translateX(-50%);
+  /* Above the completion scrim, like .controls: picking a tab is one of the
+     ways you dismiss the card, so it has to stay clickable while it's up. */
+  z-index: 9;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  background: rgba(20, 16, 12, 0.4);
+  border: 1px solid rgba(245, 239, 230, 0.15);
+  border-radius: 999px;
+  backdrop-filter: blur(14px) saturate(1.2);
+  max-width: calc(100vw - 1.5rem);
+}
+
+.session-tab {
+  border: none;
+  background: transparent;
+  color: rgba(245, 239, 230, 0.7);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.55rem 1.1rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+/* Excluding the active tab rather than letting a later rule fight it keeps
+   the hover state from outscoring the accent background. */
+.session-tab:hover:not(.session-tab-active) {
+  background: rgba(245, 239, 230, 0.12);
+  color: #f5efe6;
+}
+
+.session-tab-active {
+  background: var(--accent);
+  color: #14100c;
+  font-weight: 500;
+}
+
+.timer-ring {
+  position: relative;
+  width: min(72vw, 300px);
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg); /* start progress at 12 o'clock */
+}
+
+.ring-track {
+  fill: none;
+  stroke: rgba(245, 239, 230, 0.15);
+  stroke-width: 2;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, stroke 0.6s ease;
+  filter: drop-shadow(0 0 6px var(--accent-glow));
+}
+
+.timer-digits {
+  position: absolute;
+  /* System serif stack — Georgia ships on both macOS and Windows, so this
+     reads calm without pulling a webfont over the network. */
+  font-family: Georgia, Cambria, 'Times New Roman', ui-serif, serif;
+  font-weight: 400;
+  font-size: clamp(2.8rem, 10vw, 4.5rem);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #f5efe6;
+}
+
+.cycle-dots {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(245, 239, 230, 0.25);
+  transition: background 0.4s ease, transform 0.4s ease;
+}
+
+.dot-filled {
+  background: var(--accent);
+  transform: scale(1.3);
+}
+
+.completed-count {
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: rgba(245, 239, 230, 0.92);
+  font-weight: 300;
+}
+
+.toast {
+  position: absolute;
+  /* Just below the fixed .session-tabs so the two never overlap. */
+  top: calc(var(--tabs-top) + 3.25rem);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f5efe6;
+  background: rgba(20, 16, 12, 0.55);
+  padding: 0.6rem 1.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 239, 230, 0.2);
+  backdrop-filter: blur(8px);
+  opacity: 1;
+  animation: toast-in 0.4s ease;
+  /* The fade-out itself is a plain transition toggled by the .toast-fading
+     class, which React applies on its own clock (see TOAST_VISIBLE_MS /
+     TOAST_FADE_MS in usePomodoro.js). That's the only place the timing is
+     defined — nothing here needs to match a duration in JS by hand. */
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.toast-fading {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Replaces the plain toast after a Focus session — stays up until the user
+   logs what they did or presses any button (see logActivity / dismissToast
+   in usePomodoro.js). Sits below .session-tabs and .controls on purpose: the
+   card is skippable, so those stay readable and clickable over the scrim. */
+.activity-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(8, 6, 5, 0.5);
+  animation: toast-in 0.4s ease;
+  transition: opacity 0.4s ease;
+}
+
+.activity-overlay.toast-fading {
+  opacity: 0;
+  transform: none;
+}
+
+.activity-card {
+  width: 100%;
+  max-width: 360px;
+  background: rgba(20, 16, 12, 0.75);
+  border: 1px solid rgba(245, 239, 230, 0.2);
+  border-radius: 20px;
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  padding: 1.75rem 1.5rem;
+  text-align: center;
+}
+
+.activity-question {
+  margin: 0 0 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #f5efe6;
+}
+
+.activity-options {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+
+.activity-btn {
+  flex: 1;
+  border: 1px solid rgba(245, 239, 230, 0.25);
+  background: rgba(245, 239, 230, 0.08);
+  color: #f5efe6;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.65rem 0.5rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+.activity-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #14100c;
+}
+
+.activity-quote {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  font-style: italic;
+  color: rgba(245, 239, 230, 0.6);
+}
+
+/* What the activity card flips to once a cycle's 3rd session is logged. */
+.reward-card {
+  max-width: 440px;
+  margin: 0;
+  padding: 2.25rem 2rem;
+  animation: toast-in 0.4s ease;
+}
+
+.reward-label {
+  margin: 0 0 1.1rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(245, 239, 230, 0.6);
+}
+
+.reward-text {
+  margin: 0;
+  font-family: Georgia, Cambria, 'Times New Roman', ui-serif, serif;
+  font-size: clamp(1rem, 2.4vw, 1.2rem);
+  line-height: 1.6;
+  font-style: italic;
+  color: #f5efe6;
+}
+
+.reward-attribution {
+  margin-top: 1.1rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* Soft full-screen pulse marking session completion, in addition to the
+   chime and toast — a quiet cue that doesn't jolt focus. */
+.finish-flash {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, rgba(245, 239, 230, 0.45), rgba(245, 239, 230, 0) 70%);
+  z-index: 5;
+  pointer-events: none;
+  animation: flash-fade 1.6s ease-out forwards;
+}
+
+@keyframes flash-fade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.controls {
+  position: fixed;
+  bottom: var(--tabs-top); /* Mirrors the tabs: same gap from the bottom as they have from the top. */
+  left: 50%;
+  transform: translateX(-50%);
+  /* Top of the stack: the controls stay usable even while the completion
+     card is up, since pressing one is how you skip the card. */
+  z-index: 9;
+  /* No pill around it any more: with a single button the frame read as an
+     extra border. The shadow moved onto the button itself. */
+  display: flex;
+  max-width: calc(100vw - 1.5rem);
+}
+
+.control-btn {
+  border: none;
+  background: transparent;
+  color: rgba(245, 239, 230, 0.85);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.7rem 1.2rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+/* The single Start/Pause button. Deliberately NOT a session accent: the
+   tabs, ring and dots already carry orange/green/purple. It gets two colours
+   of its own from the same muted family: dusty blue (Naval's skin in the
+   painting) for Start, dusty rose (the red leaves) for Pause. Same in every
+   session, so it always reads as "the button".
+   The wide dark halo grounds it against the painting, the job the old
+   pill-shaped frame used to do, without reading as a second border. */
+.control-primary {
+  min-width: 12rem;
+  padding: 1rem 2.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  background: #7fa3c9;
+  color: #14100c;
+  border: 1px solid #7fa3c9;
+  box-shadow:
+    0 0 0 6px rgba(14, 10, 7, 0.35),
+    0 12px 36px rgba(0, 0, 0, 0.45);
+}
+
+.control-primary:hover {
+  filter: brightness(1.08);
+}
+
+.control-running {
+  background: #d4868f;
+  border-color: #d4868f;
+}
+
+.control-primary:focus-visible {
+  outline: 2px solid #f5efe6;
+  outline-offset: 8px;
+}
+
+/* Quiet daily report in the bottom-right corner. No card around it: the
+   backdrop is already darkest down here, so plain text stays legible and
+   the corner doesn't compete with the tabs and control bar. Category
+   colors reuse tones from the painting, with Other kept neutral. */
+.focus-corner {
+  text-align: left;
+  position: fixed;
+  bottom: clamp(1.5rem, 4vh, 3rem);
+  right: clamp(1.5rem, 3vw, 2.5rem);
+  width: 180px;
+}
+
+.focus-report {
+  /* Muted on purpose: the report should be there when you look for it,
+     never pull the eye away from the timer. */
+  --sell: rgba(227, 161, 92, 0.97);
+  --build: rgba(127, 182, 166, 0.97);
+  margin-bottom: 0.75rem;
+  text-align: left;
+  color: rgba(245, 239, 230, 0.92);
+}
+
+/* Switch + its "?" on one line, both pinned left under the recap. */
+.focus-toggle-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.help-tip {
+  display: inline-flex;
+}
+
+/* Same weight as the switch label: there when you wonder, not before. */
+.help-tip-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 1px solid rgba(245, 239, 230, 0.5);
+  border-radius: 50%;
+  background: none;
+  color: rgba(245, 239, 230, 0.82);
+  font: inherit;
+  font-size: 0.5rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: help;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+/* Invisible 28px hit area, so the 13px circle is still easy to tap. */
+.help-tip-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+}
+
+.help-tip-button:hover,
+.help-tip-button[aria-expanded='true'] {
+  color: #f5efe6;
+  border-color: rgba(245, 239, 230, 0.85);
+}
+
+.help-tip-button:focus-visible {
+  outline: 1px solid rgba(245, 239, 230, 0.6);
+  outline-offset: 2px;
+}
+
+/* Opens upward (the corner sits at the bottom of the screen), left edge
+   lined up with the recap. Always in the DOM so aria-describedby works;
+   hidden with opacity + visibility so it can fade. */
+.help-tip-bubble {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.6rem);
+  z-index: 2;
+  width: 200px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(245, 239, 230, 0.14);
+  border-radius: 8px;
+  background: rgba(20, 16, 12, 0.92);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  color: rgba(245, 239, 230, 0.9);
+  font-size: 0.66rem;
+  line-height: 1.5;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
+  pointer-events: none;
+}
+
+.help-tip-bubble.help-tip-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-tip-bubble {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Small switch, as quiet as the report it controls. */
+.focus-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.62rem;
+  color: rgba(245, 239, 230, 0.82);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.focus-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.focus-toggle-track {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(245, 239, 230, 0.16);
+  transition: background 0.2s ease;
+}
+
+.focus-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(245, 239, 230, 0.55);
+  transition: transform 0.2s ease;
+}
+
+.focus-toggle input:checked + .focus-toggle-track {
+  background: rgba(127, 182, 166, 0.45);
+}
+
+.focus-toggle input:checked + .focus-toggle-track::after {
+  transform: translateX(10px);
+  background: rgba(245, 239, 230, 0.8);
+}
+
+.focus-toggle input:focus-visible + .focus-toggle-track {
+  outline: 1px solid rgba(245, 239, 230, 0.6);
+  outline-offset: 2px;
+}
+
+.focus-toggle:hover {
+  color: rgba(245, 239, 230, 1);
+}
+
+.focus-report-title {
+  margin-bottom: 0.5rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(245, 239, 230, 0.87);
+}
+
+/* Faint track behind the segments, e.g. a day with only Other logged. */
+.focus-bar {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(245, 239, 230, 0.12);
+}
+
+.focus-bar-segment {
+  height: 100%;
+}
+
+.focus-sell { background: var(--sell); }
+.focus-build { background: var(--build); }
+
+/* Sell and Build shares at the two ends of the bar they describe. */
+.focus-shares {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(245, 239, 230, 0.14);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-text-sell { color: var(--sell); }
+.focus-text-build { color: var(--build); }
+
+.focus-times {
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.5rem;
+  font-size: 0.66rem;
+  color: rgba(245, 239, 230, 0.82);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-times li {
+  display: flex;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+
+.focus-times-total {
+  /* Same hairline as under the Sell / Build shares. */
+  margin-top: 0.3rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(245, 239, 230, 0.14);
+}
+
+/* Contact link, mirroring the day report in the opposite corner and just
+   as muted: findable when you look for it, invisible otherwise. */
+.feedback-link {
+  position: fixed;
+  bottom: clamp(1.5rem, 4vh, 3rem);
+  left: clamp(1.5rem, 3vw, 2.5rem);
+  /* A quiet signature: disclaimer on top, the bare address below. */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  text-align: left;
+}
+
+.site-disclaimer {
+  margin: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+  color: rgba(245, 239, 230, 0.82);
+}
+
+/* Deliberately a step quieter than the disclaimer: the eye reads one
+   line, and finds this one only when it looks for it. */
+.feedback-link-line {
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
+  color: rgba(245, 239, 230, 0.5);
+}
+
+/* Plain text: hover shows an I-beam, select and copy by hand. */
+.feedback-link-address {
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* The occasional ask under an unlocked quote. */
+.reward-feedback {
+  margin: 1.4rem 0 0;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(245, 239, 230, 0.12);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: rgba(245, 239, 230, 0.55);
+}
+
+.reward-feedback a {
+  color: rgba(245, 239, 230, 0.8);
+  text-decoration: underline;
+  text-decoration-color: rgba(245, 239, 230, 0.3);
+  text-underline-offset: 3px;
+  transition: color 0.25s ease, text-decoration-color 0.25s ease;
+}
+
+.reward-feedback a:hover,
+.reward-feedback a:focus-visible {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
+/* Below this width the corner would collide with the centred control bar,
+   so the report drops into the flow under the cycle progress instead. */
+@media (max-width: 960px) {
+  .focus-corner {
+    position: static;
+    margin-top: 0.75rem;
+  }
+  .feedback-link {
+    position: static;
+    align-items: center;
+    margin-top: 0.75rem;
+  }
+  /* Both lines sit over the painting's busy robe here, not the dark ground. */
+  .site-disclaimer,
+  .feedback-link-line {
+    text-align: center;
+    color: rgba(245, 239, 230, 0.85);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  }
+  .feedback-link-line {
+    color: rgba(245, 239, 230, 0.6);
+  }
+}
+
+@media (max-width: 420px) {
+  .content {
+    padding-bottom: calc(var(--tabs-top) + 6.5rem);
+  }
+  .control-primary {
+    min-width: 11rem;
+    padding: 0.95rem 2.25rem;
+    font-size: 0.85rem;
+  }
+  /* Three tabs at full size overflow a 375px viewport. */
+  .session-tabs {
+    gap: 0.1rem;
+    padding: 0.25rem;
+  }
+  .session-tab {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (max-height: 560px) {
+  .content {
+    padding-top: 4.5rem;
+    padding-bottom: 7rem;
+    gap: 0.5rem;
+  }
+  .timer-ring {
+    width: min(50vw, 220px);
+  }
+}

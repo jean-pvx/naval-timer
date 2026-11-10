@@ -1,0 +1,20 @@
+# Cloudflare serves every asset with `max-age=0, must-revalidate` by default,
+# so each visit re-validates ~1.1MB of JS, CSS and backdrop images over the
+# network before anything paints. These rules stop that.
+#
+# Vite copies this file from public/ into dist/, which is the assets
+# directory wrangler.jsonc deploys.
+
+# Content-hashed by Vite — the filename changes whenever the bytes do, so
+# these can never go stale.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Not hashed: a replaced backdrop under the same filename takes up to 30 days
+# to reach anyone who already loaded the old one. Rename the file (or shorten
+# this) if you ever swap a painting.
+/*.jpg
+  Cache-Control: public, max-age=2592000
+
+/*.png
+  Cache-Control: public, max-age=2592000

@@ -1,0 +1,3 @@
+# Files in dist/ that wrangler should never upload (macOS Finder litter).
+.DS_Store
+**/.DS_Store
