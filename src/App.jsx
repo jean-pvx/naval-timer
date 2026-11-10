@@ -404,8 +404,17 @@ export default function App() {
         {minuteAnnouncement}
       </p>
 
-      {/* Sibling of .content, not a child, so its z-index is measured against
-          the tabs and the control bar rather than against the ring it covers. */}
+      {/* Siblings of .content, not children, so their z-index is measured
+          against the tabs and the control bar rather than against the ring
+          they cover. The scrim and the card are separate layers so that on
+          phones the Start/Pause button can sit between them: above the
+          scrim (it still dismisses the card) but under the card. */}
+      {showWorkCard && (
+        <div
+          className={`activity-scrim ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
+          aria-hidden="true"
+        />
+      )}
       {showWorkCard && (
         <div className={`activity-overlay ${toastPhase === 'fading' ? 'toast-fading' : ''}`}>
           {rewardQuote ? (
@@ -490,6 +499,24 @@ export default function App() {
         </div>
         <p className="completed-count">{quoteProgressLabel(cyclePosition, quoteUnlocked)}</p>
 
+        {/* In <main>, right under the ring and the dots, so on phones it can
+            sit in the page flow above the day report instead of floating
+            over it. Wider than 960px it is position: fixed, so where it sits
+            in the markup changes nothing on screen there. One button that
+            flips between Start and Pause (also on the spacebar). Reset was
+            dropped: clicking a tab restarts that session from full length
+            anyway. */}
+        <div className="controls">
+          <button
+            type="button"
+            className={`control-btn control-primary ${isRunning ? 'control-running' : ''}`}
+            onClick={isRunning ? pause : start}
+            title="Space"
+          >
+            {isRunning ? 'Pause' : 'Start'}
+          </button>
+        </div>
+
         <FocusReport
           activityLog={activityLog}
           trackActivity={trackActivity}
@@ -497,20 +524,6 @@ export default function App() {
         />
         <FeedbackLink />
       </main>
-
-      <footer className="controls">
-        {/* One button that flips between Start and Pause (also on the
-            spacebar). Reset was dropped: clicking a tab restarts that
-            session from full length anyway. */}
-        <button
-          type="button"
-          className={`control-btn control-primary ${isRunning ? 'control-running' : ''}`}
-          onClick={isRunning ? pause : start}
-          title="Space"
-        >
-          {isRunning ? 'Pause' : 'Start'}
-        </button>
-      </footer>
     </div>
   )
 }
