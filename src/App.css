@@ -79,7 +79,7 @@
   transition: background 1s ease;
 }
 
-/* Falling leaves after the 3rd Pomodoro (FallingLeaves in App.jsx). Inside
+/* Falling leaves after the 3rd Pomodoro (src/FallingLeaves.jsx). Inside
    .backdrop, just above .backdrop-overlay, so they read as part of the
    painting, far behind the ring, the tabs and the quote card. Per-leaf depth
    comes in through --leaf-opacity, --leaf-blur and --leaf-sway.
@@ -105,8 +105,17 @@
   will-change: transform, opacity;
 }
 
+/* Holds the shared brush-dab symbols; takes no space, never display:none. */
+.leaf-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 .leaf-shape {
   display: block;
+  overflow: visible;
   animation-name: leaf-sway;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;

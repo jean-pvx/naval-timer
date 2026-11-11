@@ -33,7 +33,10 @@ lasting rule, add it here in the same change.
 - `src/usePomodoro.js`: timer state machine (`useReducer`), durations,
   `REWARD_QUOTES`, activity log. Timestamp-based countdown, never a
   decrementing `setInterval`.
-- `src/App.jsx`: UI, including `FocusReport`, `HelpTip`, `FallingLeaves`.
+- `src/App.jsx`: UI, including `FocusReport`, `HelpTip`.
+- `src/FallingLeaves.jsx`: the painterly falling leaves and `LEAF_PALETTE`.
+- `src/preview.js`: hidden preview switches (`?leaves=1`). Visual only,
+  never touch timer state or localStorage.
 - `src/feedback.js`: builds the feedback address at runtime so the full
   string never appears in `dist/` (check with `grep -r hello@navaltimer dist`).
 - `public/_headers`: cache rules. Images are cached 30 days, so a changed

@@ -7,6 +7,7 @@ import {
   WORK_SESSIONS_PER_CYCLE,
   usePomodoro,
 } from './usePomodoro.js'
+import FallingLeaves from './FallingLeaves.jsx'
 import { previewLeaves } from './preview.js'
 import { FEEDBACK_EMAIL, FEEDBACK_HREF, claimFeedbackAsk, markFeedbackAskClicked } from './feedback.js'
 import './App.css'
@@ -203,77 +204,6 @@ function FeedbackLink() {
       <p className="feedback-link-line">
         Feedback at <span className="feedback-link-address">{FEEDBACK_EMAIL}</span>
       </p>
-    </div>
-  )
-}
-
-// Leaves drifting down far behind Naval once the 3rd Pomodoro unlocks a
-// quote. They stay through the long break and go when the next Focus starts
-// (same lifetime as quoteUnlocked). They sit just above .backdrop-overlay:
-// under it, red on the red tree, they vanished entirely. "depth"
-// (0 = nearest, 1 = farthest) fakes distance: farther leaves are smaller,
-// blurrier, fainter, slower and sway less. Fixed values, not Math.random(),
-// so a re-render never reshuffles them mid-fall. Pure CSS animation,
-// hidden entirely under prefers-reduced-motion.
-// Colours and their shares measured from the tree's foliage in the
-// painting's upper-left (sky excluded): mostly crimson, then red-orange,
-// red, orange, deep red, and a rare touch of gold. The deep red is lifted a
-// little from the measured #6c1120, which disappears against the dark scene.
-const LEAF_PALETTE = [
-  { color: '#bc2a32', count: 11 }, // crimson, ~40%
-  { color: '#e06c1a', count: 5 }, // red-orange, ~19%
-  { color: '#c14320', count: 4 }, // red, ~16%
-  { color: '#df861d', count: 4 }, // orange, ~13%
-  { color: '#8a1a26', count: 3 }, // deep red, ~12%
-  { color: '#d9a83a', count: 1 }, // gold, rare
-]
-const LEAF_COLORS = LEAF_PALETTE.flatMap(({ color, count }) => Array(count).fill(color))
-const LEAF_COUNT = LEAF_COLORS.length // 28
-// Spread with the golden ratio so leaves never bunch up in one column or
-// fall in sync, while staying deterministic.
-const LEAVES = Array.from({ length: LEAF_COUNT }, (_, i) => ({
-  x: ((i * 0.618034 + 0.05) % 1) * 96 + 2,
-  depth: ((i * 0.381966 + 0.3) % 1) * 0.75 + 0.25,
-  delay: ((i * 0.7548777) % 1) * 28,
-  color: LEAF_COLORS[(i * 11) % LEAF_COUNT],
-}))
-
-function FallingLeaves() {
-  return (
-    <div className="leaves">
-      {LEAVES.map((leaf, i) => {
-        const size = Math.round(19 - leaf.depth * 8) // 19px near, 11px far
-        const fall = 22 + leaf.depth * 12 // seconds top to bottom
-        const sway = 4.5 + leaf.depth * 2 // seconds per side-to-side swing
-        return (
-          <span
-            key={i}
-            className="leaf"
-            style={{
-              left: `${leaf.x}%`,
-              animationDuration: `${fall}s`,
-              animationDelay: `${leaf.delay}s`,
-              '--leaf-opacity': (0.8 - leaf.depth * 0.3).toFixed(2),
-              '--leaf-blur': `${(leaf.depth * 0.7).toFixed(2)}px`,
-              '--leaf-sway': `${Math.round(22 - leaf.depth * 12)}px`,
-            }}
-          >
-            <svg
-              className="leaf-shape"
-              viewBox="0 0 24 24"
-              width={size}
-              height={size}
-              style={{ animationDuration: `${sway}s`, animationDelay: `${-leaf.delay}s` }}
-            >
-              <path
-                d="M12 2C6 6 4 12 6 18c1.5 3 4 4 6 4s4.5-1 6-4c2-6 0-12-6-16z"
-                fill={leaf.color}
-              />
-              <path d="M12 5v16" stroke="rgba(40,12,8,0.45)" strokeWidth="0.8" fill="none" />
-            </svg>
-          </span>
-        )
-      })}
     </div>
   )
 }
