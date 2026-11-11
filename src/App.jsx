@@ -291,6 +291,7 @@ export default function App() {
     pause,
     selectSession,
     logActivity,
+    dismissToast,
     rewardQuote,
     activityLog,
     trackActivity,
@@ -305,6 +306,20 @@ export default function App() {
   // unlocked quote. With logging off, a plain Pomodoro gets the small toast.
   const showWorkCard =
     showToast && lastCompletedSession === 'work' && (trackActivity || rewardQuote !== null)
+
+  // Click on the dark scrim (not the card) or Escape closes the completion
+  // card: same as pressing any button, so nothing is logged. Pointer-down must
+  // also have started on the scrim, otherwise dragging to select the quote and
+  // releasing outside the card would count as a click on the scrim.
+  const scrimPressRef = useRef(false)
+  useEffect(() => {
+    if (!showWorkCard) return undefined
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') dismissToast()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showWorkCard, dismissToast])
 
   // Spacebar = the Start/Pause button, wherever focus is. preventDefault on
   // both keydown and keyup stops the page scrolling and stops a focused
@@ -409,10 +424,21 @@ export default function App() {
           they cover. The scrim and the card are separate layers so that on
           phones the Start/Pause button can sit between them: above the
           scrim (it still dismisses the card) but under the card. */}
+      {/* The click-outside handler lives on the scrim: the overlay that lays
+          out the card is pointer-events: none, so clicks around the card
+          land here. */}
       {showWorkCard && (
         <div
           className={`activity-scrim ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
           aria-hidden="true"
+          onPointerDown={(e) => {
+            scrimPressRef.current = e.target === e.currentTarget
+          }}
+          onClick={(e) => {
+            const pressedOnScrim = scrimPressRef.current
+            scrimPressRef.current = false
+            if (pressedOnScrim && e.target === e.currentTarget) dismissToast()
+          }}
         />
       )}
       {showWorkCard && (
