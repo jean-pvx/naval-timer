@@ -834,13 +834,14 @@
   .session-tabs {
     z-index: 10;
   }
-  /* The completion card goes just under the tabs, over the ring, instead
-     of centred, so the button right under the ring stays visible and
-     clickable below it. z-index 10 puts the card above the in-flow button
-     (9), so the button never lands on the card's own buttons; the scrim
-     stays at 8, under the button, so the button still dismisses the card.
-     A card taller than the room left (landscape, very small phones)
-     scrolls inside itself. */
+  /* The completion card sits over the ring, not centred on the screen, so
+     the button right under the ring stays visible and clickable below it.
+     Here (short screens, landscape) it goes just under the tabs; upright
+     phones centre it on the ring, see the min-height: 600px block.
+     z-index 10 puts the card above the in-flow button (9), so the button
+     never lands on the card's own buttons; the scrim stays at 8, under the
+     button, so the button still dismisses the card. A card taller than the
+     room left (landscape, very small phones) scrolls inside itself. */
   .activity-overlay {
     z-index: 10;
     align-items: flex-start;
@@ -873,10 +874,14 @@
 
 /* Upright phones: the card scrolls with the page (absolute in .app, not
    fixed), so it keeps clear of the button even if the page was scrolled
-   down when the session ended. */
+   down when the session ended. Its vertical centre lines up with the
+   ring's centre: --card-top is measured in App.jsx, which also keeps the
+   card clear of the tabs and of the Start/Pause button. The fallback is
+   the old spot just under the tabs. */
 @media (max-width: 960px) and (min-height: 600px) {
   .activity-overlay {
     position: absolute;
+    padding-top: var(--card-top, calc(var(--tabs-top) + 3.25rem));
   }
 }
 
