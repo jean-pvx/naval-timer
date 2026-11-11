@@ -291,6 +291,7 @@ export default function App() {
     pause,
     selectSession,
     logActivity,
+    dismissToast,
     rewardQuote,
     activityLog,
     trackActivity,
@@ -305,6 +306,20 @@ export default function App() {
   // unlocked quote. With logging off, a plain Pomodoro gets the small toast.
   const showWorkCard =
     showToast && lastCompletedSession === 'work' && (trackActivity || rewardQuote !== null)
+
+  // Click on the dark scrim (not the card) or Escape closes the completion
+  // card: same as pressing any button, so nothing is logged. Pointer-down must
+  // also have started on the scrim, otherwise dragging to select the quote and
+  // releasing outside the card would count as a click on the scrim.
+  const scrimPressRef = useRef(false)
+  useEffect(() => {
+    if (!showWorkCard) return undefined
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') dismissToast()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showWorkCard, dismissToast])
 
   // Spacebar = the Start/Pause button, wherever focus is. preventDefault on
   // both keydown and keyup stops the page scrolling and stops a focused
@@ -407,7 +422,17 @@ export default function App() {
       {/* Sibling of .content, not a child, so its z-index is measured against
           the tabs and the control bar rather than against the ring it covers. */}
       {showWorkCard && (
-        <div className={`activity-overlay ${toastPhase === 'fading' ? 'toast-fading' : ''}`}>
+        <div
+          className={`activity-overlay ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
+          onPointerDown={(e) => {
+            scrimPressRef.current = e.target === e.currentTarget
+          }}
+          onClick={(e) => {
+            const pressedOnScrim = scrimPressRef.current
+            scrimPressRef.current = false
+            if (pressedOnScrim && e.target === e.currentTarget) dismissToast()
+          }}
+        >
           {rewardQuote ? (
             <blockquote className="activity-card reward-card" role="alert">
               <p className="reward-label">Quote unlocked</p>

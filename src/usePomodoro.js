@@ -493,6 +493,7 @@ export function usePomodoro() {
     reset,
     selectSession,
     logActivity,
+    dismissToast,
     rewardQuote: showRewardQuote ? rewardQuote : null,
     activityLog,
     trackActivity,
