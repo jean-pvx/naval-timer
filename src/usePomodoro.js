@@ -41,6 +41,64 @@ function readTrackActivity() {
   }
 }
 
+// Desktop notification when a session ends. Off = never asked, never shown.
+const NOTIFICATIONS_KEY = 'naval-timer-notifications'
+// Set once we've shown the browser's permission prompt, so a visitor who
+// dismisses it without choosing is not asked again on every later Start.
+const NOTIFICATIONS_ASKED_KEY = 'naval-timer-notifications-asked'
+
+export function notificationsSupported() {
+  return typeof window !== 'undefined' && 'Notification' in window
+}
+
+function readNotificationsEnabled() {
+  try {
+    return localStorage.getItem(NOTIFICATIONS_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+// What to say when a session ends. completedCycle = the Pomodoro that
+// unlocks a quote and the long break.
+export function notificationFor(finishedType, completedCycle) {
+  if (finishedType === 'work') {
+    return completedCycle
+      ? { title: 'Quote unlocked', body: 'Naval has something to tell you.' }
+      : { title: 'Pomodoro complete', body: 'Time for a break.' }
+  }
+  return { title: "Break's over", body: 'Ready for the next Pomodoro?' }
+}
+
+// Called from the Start click, a real user gesture. Asks once, and only while
+// permission is still "default"; a refusal is final and never re-asked.
+function askNotificationPermission() {
+  try {
+    if (!notificationsSupported() || Notification.permission !== 'default') return
+    if (localStorage.getItem(NOTIFICATIONS_ASKED_KEY)) return
+    localStorage.setItem(NOTIFICATIONS_ASKED_KEY, '1')
+    Notification.requestPermission()
+  } catch {
+    // Notifications are a nicety; never let them break Start.
+  }
+}
+
+// Only when the visitor can't already see the page: otherwise the card and
+// the chime are enough.
+function showSessionNotification({ title, body }) {
+  try {
+    if (!notificationsSupported() || Notification.permission !== 'granted') return
+    if (!document.hidden && document.hasFocus()) return
+    const notification = new Notification(title, { body, icon: '/favicon-180.png' })
+    notification.onclick = () => {
+      window.focus()
+      notification.close()
+    }
+  } catch {
+    // Some browsers (e.g. Android Chrome) refuse the constructor; skip quietly.
+  }
+}
+
 function readActivityLog() {
   try {
     const log = JSON.parse(localStorage.getItem(ACTIVITY_LOG_KEY))
@@ -387,6 +445,19 @@ export function usePomodoro() {
       // Best-effort, like the log itself.
     }
   }, [])
+  const [notifications, setNotificationsState] = useState(readNotificationsEnabled)
+  // Same pattern as trackActivityRef: the completion effect reads it without
+  // depending on it, so flipping the switch never replays a finished session.
+  const notificationsRef = useRef(notifications)
+  const setNotifications = useCallback((on) => {
+    notificationsRef.current = on
+    setNotificationsState(on)
+    try {
+      localStorage.setItem(NOTIFICATIONS_KEY, on ? 'on' : 'off')
+    } catch {
+      // Best-effort, like the other settings.
+    }
+  }, [])
   const dismissToast = useCallback(() => {
     setToastPhase('hidden')
     setRewardQuote(null)
@@ -400,6 +471,7 @@ export function usePomodoro() {
     // it briefly shows extra time until the next 1s tick corrects it.
     const clickTime = Date.now()
     unlockAudio()
+    if (notificationsRef.current) askNotificationPermission()
     dismissToast()
     dispatch({ type: 'START', now: clickTime })
     setNow(clickTime)
@@ -417,6 +489,7 @@ export function usePomodoro() {
       const clickTime = Date.now()
       dismissToast()
       unlockAudio()
+      if (notificationsRef.current) askNotificationPermission()
       dispatch({ type: 'SELECT_SESSION', sessionType })
       dispatch({ type: 'START', now: clickTime })
       setNow(clickTime)
@@ -434,10 +507,13 @@ export function usePomodoro() {
   useEffect(() => {
     if (state.finishToken === 0) return undefined
     playChime()
-    setToastPhase('visible')
-    setShowRewardQuote(false)
     // cyclePosition wraps to 0 only on the work session that closes a cycle.
     const completedCycle = state.lastCompletedSession === 'work' && state.cyclePosition === 0
+    if (notificationsRef.current) {
+      showSessionNotification(notificationFor(state.lastCompletedSession, completedCycle))
+    }
+    setToastPhase('visible')
+    setShowRewardQuote(false)
     setRewardQuote(completedCycle ? nextRewardQuote() : null)
     // A finished Focus session waits instead of auto-hiding — logActivity()
     // or any control (dismissToast) closes it. Breaks keep the auto-fade
@@ -498,5 +574,7 @@ export function usePomodoro() {
     activityLog,
     trackActivity,
     setTrackActivity,
+    notifications,
+    setNotifications,
   }
 }

@@ -5,6 +5,7 @@ import {
   SESSION_LABELS,
   SESSION_ORDER,
   WORK_SESSIONS_PER_CYCLE,
+  notificationsSupported,
   usePomodoro,
 } from './usePomodoro.js'
 import { FEEDBACK_EMAIL, FEEDBACK_HREF, claimFeedbackAsk, markFeedbackAskClicked } from './feedback.js'
@@ -61,7 +62,7 @@ function formatDuration(totalSeconds) {
 
 // Today's Sell / Build split, with Other and the day's total kept secondary.
 // Percentages compare Sell and Build only — Other isn't part of that ratio.
-function FocusReport({ activityLog, trackActivity, onToggle }) {
+function FocusReport({ activityLog, trackActivity, onToggle, notifications, onToggleNotifications }) {
   const totals = summarizeToday(activityLog)
   const total = Object.values(totals).reduce((sum, seconds) => sum + seconds, 0)
   const sellBuild = totals.Sell + totals.Build
@@ -90,6 +91,21 @@ function FocusReport({ activityLog, trackActivity, onToggle }) {
           Turn it off to skip that question and hide this recap.
         </HelpTip>
       </div>
+      {/* Hidden when the browser has no Notification API. */}
+      {notificationsSupported() && (
+        <div className="focus-toggle-row focus-toggle-row-second">
+          <label className="focus-toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={notifications}
+              onChange={(event) => onToggleNotifications(event.target.checked)}
+            />
+            <span className="focus-toggle-track" aria-hidden="true" />
+            Notifications
+          </label>
+        </div>
+      )}
     </div>
   )
 }
@@ -296,6 +312,8 @@ export default function App() {
     activityLog,
     trackActivity,
     setTrackActivity,
+    notifications,
+    setNotifications,
   } = usePomodoro()
 
   const progress = 1 - timeLeft / DURATIONS[sessionType]
@@ -519,6 +537,8 @@ export default function App() {
           activityLog={activityLog}
           trackActivity={trackActivity}
           onToggle={setTrackActivity}
+          notifications={notifications}
+          onToggleNotifications={setNotifications}
         />
         <FeedbackLink />
       </main>
