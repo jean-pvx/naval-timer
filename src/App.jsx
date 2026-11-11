@@ -7,7 +7,12 @@ import {
   WORK_SESSIONS_PER_CYCLE,
   usePomodoro,
 } from './usePomodoro.js'
-import { FEEDBACK_EMAIL, FEEDBACK_HREF, claimFeedbackAsk, markFeedbackAskClicked } from './feedback.js'
+import {
+  FEEDBACK_EMAIL,
+  claimFeedbackAsk,
+  copyFeedbackEmail,
+  markFeedbackAskClicked,
+} from './feedback.js'
 import './App.css'
 
 function formatTime(totalSeconds) {
@@ -192,6 +197,78 @@ function FocusRecap({ totals, total, sellShare, buildShare, sellBuild }) {
     </aside>
   )
 }
+// The occasional ask under an unlocked quote. The address is shown as
+// plain text that can be selected by hand; clicking it (or Enter / Space
+// when it has focus) also copies it, at the owner's request. Only here:
+// the corner line below stays plain text with no copy shortcut.
+const COPIED_MS = 2000
+
+function FeedbackAsk() {
+  const addressRef = useRef(null)
+  // A counter, not a boolean, so a second click restarts the 2 seconds.
+  const [copiedCount, setCopiedCount] = useState(0)
+  const [showCopied, setShowCopied] = useState(false)
+  useEffect(() => {
+    if (copiedCount === 0) return undefined
+    setShowCopied(true)
+    const timer = setTimeout(() => setShowCopied(false), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copiedCount])
+
+  const copy = async () => {
+    markFeedbackAskClicked()
+    if (await copyFeedbackEmail()) {
+      setCopiedCount((n) => n + 1)
+      return
+    }
+    // Both ways refused: select the address so it can be copied by hand.
+    const address = addressRef.current
+    if (address) window.getSelection()?.selectAllChildren(address)
+  }
+
+  const onClick = () => {
+    // A drag (or double-click) that selected part of the address is a copy
+    // by hand: leave that selection alone.
+    const selection = window.getSelection()
+    if (selection && !selection.isCollapsed && addressRef.current?.contains(selection.anchorNode)) {
+      return
+    }
+    copy()
+  }
+
+  const onKeyDown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    // Space would otherwise reach the window's Start/Pause shortcut.
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.repeat) copy()
+  }
+
+  return (
+    <p className="reward-feedback">
+      Enjoying the timer?
+      <br />
+      Tell me what would make it better:{' '}
+      <span className="reward-feedback-email">
+        <span
+          ref={addressRef}
+          className="reward-feedback-address"
+          role="button"
+          tabIndex={0}
+          title="Click to copy"
+          onClick={onClick}
+          onKeyDown={onKeyDown}
+        >
+          {FEEDBACK_EMAIL}
+        </span>
+        <span className="reward-feedback-copied" aria-live="polite">
+          {showCopied ? 'Copied ✓' : ''}
+        </span>
+      </span>
+    </p>
+  )
+}
+
 // Always-there signature: bottom-left on wide screens, in the flow under
 // the day report on narrow ones. Disclaimer first, then "Feedback at" + the address
 // as plain selectable text: no mailto, no copy shortcut.
@@ -495,13 +572,7 @@ export default function App() {
               <p className="reward-text">&ldquo;{rewardQuote}&rdquo;</p>
               <footer className="reward-attribution">Naval</footer>
               {showFeedbackAsk && (
-                <p className="reward-feedback">
-                  Enjoying the timer?
-                  <br />
-                  <a href={FEEDBACK_HREF} onClick={markFeedbackAskClicked}>
-                    Tell me what would make it better&nbsp;&rarr;
-                  </a>
-                </p>
+                <FeedbackAsk />
               )}
             </blockquote>
           ) : (
