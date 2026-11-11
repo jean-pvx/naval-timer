@@ -7,6 +7,7 @@ import {
   WORK_SESSIONS_PER_CYCLE,
   usePomodoro,
 } from './usePomodoro.js'
+import { previewLeaves } from './preview.js'
 import { FEEDBACK_EMAIL, FEEDBACK_HREF, claimFeedbackAsk, markFeedbackAskClicked } from './feedback.js'
 import './App.css'
 
@@ -298,6 +299,9 @@ export default function App() {
     setTrackActivity,
   } = usePomodoro()
 
+  // ?leaves=1 previews the leaves without finishing a cycle (see preview.js).
+  const [forceLeaves] = useState(previewLeaves)
+
   const progress = 1 - timeLeft / DURATIONS[sessionType]
   const dots = getDotStates(cyclePosition, quoteUnlocked)
 
@@ -408,7 +412,7 @@ export default function App() {
           className={`backdrop-image ${eyesOpen ? 'backdrop-image-active' : ''}`}
         />
         <div className="backdrop-overlay" />
-        {quoteUnlocked && <FallingLeaves />}
+        {(quoteUnlocked || forceLeaves) && <FallingLeaves />}
       </div>
 
       {showToast && <div className="finish-flash" aria-hidden="true" />}
