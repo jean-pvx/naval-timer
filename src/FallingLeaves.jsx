@@ -25,20 +25,21 @@
 // lifted a little from the measured #2d6b90 / #504663, which vanish against
 // the dark scene. Each leaf's main colour follows these counts.
 const NAVAL_BLUE = '#3d7ea3'
+const MAUVE = '#7a6699'
 
 export const LEAF_PALETTE = [
-  { color: '#bc2a32', count: 11 }, // crimson (tree)
-  { color: '#c14320', count: 5 }, // red (tree)
-  { color: '#8a1a26', count: 4 }, // deep red (tree)
-  { color: '#ac324b', count: 2 }, // magenta (tree, upper left)
-  { color: '#e06c1a', count: 6 }, // red-orange (tree)
-  { color: '#df861d', count: 5 }, // orange (tree)
-  { color: '#de7715', count: 4 }, // robe orange
-  { color: '#d9a83a', count: 1 }, // gold (sky)
-  { color: NAVAL_BLUE, count: 2 }, // Naval's blue (the only shiny ones)
-  { color: '#7a6699', count: 1 }, // mauve (mountains)
-  { color: '#f8ebd4', count: 1 }, // cream (sun glow)
-  { color: '#468898', count: 1 }, // teal (lake)
+  { color: '#bc2a32', count: 25 }, // crimson (tree)
+  { color: '#c14320', count: 12 }, // red (tree)
+  { color: '#8a1a26', count: 8 }, // deep red (tree)
+  { color: '#ac324b', count: 5 }, // magenta (tree, upper left)
+  { color: '#e06c1a', count: 13 }, // red-orange (tree)
+  { color: '#df861d', count: 11 }, // orange (tree)
+  { color: '#de7715', count: 9 }, // robe orange
+  { color: '#d9a83a', count: 4 }, // gold (sky)
+  { color: NAVAL_BLUE, count: 4 }, // Naval's blue (always shiny)
+  { color: MAUVE, count: 3 }, // mauve (mountains, always shiny)
+  { color: '#f8ebd4', count: 3 }, // cream (sun glow)
+  { color: '#468898', count: 3 }, // teal (lake)
 ]
 
 // Under-stroke = the colour darkened, highlight = the colour lifted toward
@@ -53,7 +54,7 @@ function tonesFor(color) {
 }
 
 const LEAF_COLORS = LEAF_PALETTE.flatMap(({ color, count }) => Array(count).fill(color))
-const LEAF_COUNT = LEAF_COLORS.length // 43
+const LEAF_COUNT = LEAF_COLORS.length // 100
 
 // Small seeded PRNG (mulberry32): the same strokes on every visit.
 function seeded(seed) {
@@ -151,23 +152,44 @@ const DAB_VARIANTS = Array.from({ length: 12 }, (_, v) => {
   }
 })
 
-// Spread with the golden ratio so leaves never bunch up in one column or
-// fall in sync, while staying deterministic.
+// Every property is drawn independently from a seeded generator, so the
+// layout is the same on every visit but has no visible lattice. (Stepping x,
+// delay and colour by fixed ratios made the leaves fall in clear diagonals.)
+// x is stratified, one leaf per 1% column in shuffled order, so the screen
+// fills evenly without any column bunching up.
 const leafRand = seeded(4242)
-const LEAVES = Array.from({ length: LEAF_COUNT }, (_, i) => ({
-  x: ((i * 0.618034 + 0.05) % 1) * 96 + 2,
-  depth: ((i * 0.381966 + 0.3) % 1) * 0.75 + 0.25,
-  delay: ((i * 0.7548777) % 1) * LEAF_COUNT,
-  tones: tonesFor(LEAF_COLORS[(i * 11) % LEAF_COUNT]),
+function shuffled(list) {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(leafRand() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+const SHINY_SHARE = 0.25 // a quarter shine; blue and mauve always do
+const shuffledColors = shuffled(LEAF_COLORS)
+const columns = shuffled(Array.from({ length: LEAF_COUNT }, (_, i) => i))
+const alwaysShiny = (color) => color === NAVAL_BLUE || color === MAUVE
+const extraShiny = new Set(
+  shuffled(shuffledColors.map((c, i) => (alwaysShiny(c) ? -1 : i)).filter((i) => i >= 0)).slice(
+    0,
+    Math.max(0, Math.round(LEAF_COUNT * SHINY_SHARE) - shuffledColors.filter(alwaysShiny).length),
+  ),
+)
+const LEAVES = shuffledColors.map((color, i) => ({
+  x: ((columns[i] + leafRand()) / LEAF_COUNT) * 96 + 2,
+  depth: 0.25 + leafRand() * 0.75,
+  delay: leafRand() * 34,
+  tones: tonesFor(color),
   variant: Math.floor(leafRand() * DAB_VARIANTS.length),
   // Own size on top of depth, and a squash or stretch, so no two match.
   scale: 0.65 + leafRand() * 0.7,
   stretch: 0.7 + leafRand() * 0.6,
-  // A fixed lean and the odd mirrored stroke, so the six shapes don't repeat.
-  tilt: Math.round(((i * 0.2763932) % 1) * 140 - 70),
-  flip: i % 3 === 1,
-  // Only Naval's blue catches the sun now and then as it turns.
-  shiny: LEAF_COLORS[(i * 11) % LEAF_COUNT] === NAVAL_BLUE,
+  // A fixed lean and the odd mirrored stroke, so the shapes don't repeat.
+  tilt: Math.round(leafRand() * 140 - 70),
+  flip: leafRand() < 0.35,
+  // Catches the sun now and then as it turns.
+  shiny: alwaysShiny(color) || extraShiny.has(i),
 }))
 
 // Symbols, the clip for the streaks and the edge-fraying filter, defined
