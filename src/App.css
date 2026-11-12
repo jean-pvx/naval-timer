@@ -79,7 +79,7 @@
   transition: background 1s ease;
 }
 
-/* Falling leaves after the 3rd Pomodoro (FallingLeaves in App.jsx). Inside
+/* Falling leaves after the 3rd Pomodoro (src/FallingLeaves.jsx). Inside
    .backdrop, just above .backdrop-overlay, so they read as part of the
    painting, far behind the ring, the tabs and the quote card. Per-leaf depth
    comes in through --leaf-opacity, --leaf-blur and --leaf-sway.
@@ -105,12 +105,35 @@
   will-change: transform, opacity;
 }
 
+/* Holds the shared brush-dab symbols; takes no space, never display:none. */
+.leaf-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 .leaf-shape {
   display: block;
+  overflow: visible;
   animation-name: leaf-sway;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
   animation-direction: alternate;
+}
+
+/* Naval's blue leaves only: a short flash of sunlight every few seconds, as if the
+   leaf turned its face to the sun. Runs alongside the sway. */
+.leaf-shiny {
+  animation-name: leaf-sway, leaf-shine;
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: alternate, normal;
+}
+
+@keyframes leaf-shine {
+  0%, 38%, 62%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.9) saturate(1.2) drop-shadow(0 0 3px rgba(255, 230, 170, 0.85)); }
 }
 
 @keyframes leaves-in {
