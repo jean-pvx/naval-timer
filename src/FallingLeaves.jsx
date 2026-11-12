@@ -27,13 +27,13 @@
 const NAVAL_BLUE = '#3d7ea3'
 
 export const LEAF_PALETTE = [
-  { color: '#bc2a32', count: 9 }, // crimson (tree)
-  { color: '#c14320', count: 4 }, // red (tree)
-  { color: '#8a1a26', count: 3 }, // deep red (tree)
+  { color: '#bc2a32', count: 11 }, // crimson (tree)
+  { color: '#c14320', count: 5 }, // red (tree)
+  { color: '#8a1a26', count: 4 }, // deep red (tree)
   { color: '#ac324b', count: 2 }, // magenta (tree, upper left)
-  { color: '#e06c1a', count: 5 }, // red-orange (tree)
-  { color: '#df861d', count: 4 }, // orange (tree)
-  { color: '#de7715', count: 3 }, // robe orange
+  { color: '#e06c1a', count: 6 }, // red-orange (tree)
+  { color: '#df861d', count: 5 }, // orange (tree)
+  { color: '#de7715', count: 4 }, // robe orange
   { color: '#d9a83a', count: 1 }, // gold (sky)
   { color: NAVAL_BLUE, count: 2 }, // Naval's blue (the only shiny ones)
   { color: '#7a6699', count: 1 }, // mauve (mountains)
@@ -53,7 +53,7 @@ function tonesFor(color) {
 }
 
 const LEAF_COLORS = LEAF_PALETTE.flatMap(({ color, count }) => Array(count).fill(color))
-const LEAF_COUNT = LEAF_COLORS.length // 36
+const LEAF_COUNT = LEAF_COLORS.length // 43
 
 // Small seeded PRNG (mulberry32): the same strokes on every visit.
 function seeded(seed) {
