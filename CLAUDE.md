@@ -72,7 +72,9 @@ To test the reward flow, temporarily set `DURATIONS.work` to a few seconds.
 - The Sell / Build / Other card can be switched off ("Log Sell / Build").
 - Corners (focus report, feedback line) must stay quiet but readable: don't
   dim them further. The "Feedback at hello@…" line is deliberately fainter.
-  No copy-to-clipboard tricks on the email; plain selectable text.
+  In the bottom-left corner: no copy-to-clipboard tricks on the email, plain
+  selectable text. The quote card's feedback ask is the one exception: its
+  address copies on click (with "Copied ✓"), at the owner's request.
 - Disclaimer reads "Fan project". The quote list order matters (new visitors
   see the first ones); don't reorder or add combative or cynical quotes.
 - Keep the Naval painting backdrop and the progress ring. No flat redesign.

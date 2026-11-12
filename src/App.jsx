@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ACTIVITY_OPTIONS,
   DURATIONS,
@@ -9,7 +9,12 @@ import {
 } from './usePomodoro.js'
 import FallingLeaves from './FallingLeaves.jsx'
 import { previewLeaves } from './preview.js'
-import { FEEDBACK_EMAIL, FEEDBACK_HREF, claimFeedbackAsk, markFeedbackAskClicked } from './feedback.js'
+import {
+  FEEDBACK_EMAIL,
+  claimFeedbackAsk,
+  copyFeedbackEmail,
+  markFeedbackAskClicked,
+} from './feedback.js'
 import './App.css'
 
 function formatTime(totalSeconds) {
@@ -194,6 +199,78 @@ function FocusRecap({ totals, total, sellShare, buildShare, sellBuild }) {
     </aside>
   )
 }
+// The occasional ask under an unlocked quote. The address is shown as
+// plain text that can be selected by hand; clicking it (or Enter / Space
+// when it has focus) also copies it, at the owner's request. Only here:
+// the corner line below stays plain text with no copy shortcut.
+const COPIED_MS = 2000
+
+function FeedbackAsk() {
+  const addressRef = useRef(null)
+  // A counter, not a boolean, so a second click restarts the 2 seconds.
+  const [copiedCount, setCopiedCount] = useState(0)
+  const [showCopied, setShowCopied] = useState(false)
+  useEffect(() => {
+    if (copiedCount === 0) return undefined
+    setShowCopied(true)
+    const timer = setTimeout(() => setShowCopied(false), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copiedCount])
+
+  const copy = async () => {
+    markFeedbackAskClicked()
+    if (await copyFeedbackEmail()) {
+      setCopiedCount((n) => n + 1)
+      return
+    }
+    // Both ways refused: select the address so it can be copied by hand.
+    const address = addressRef.current
+    if (address) window.getSelection()?.selectAllChildren(address)
+  }
+
+  const onClick = () => {
+    // A drag (or double-click) that selected part of the address is a copy
+    // by hand: leave that selection alone.
+    const selection = window.getSelection()
+    if (selection && !selection.isCollapsed && addressRef.current?.contains(selection.anchorNode)) {
+      return
+    }
+    copy()
+  }
+
+  const onKeyDown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    // Space would otherwise reach the window's Start/Pause shortcut.
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.repeat) copy()
+  }
+
+  return (
+    <p className="reward-feedback">
+      Enjoying the timer?
+      <br />
+      Tell me what would make it better:{' '}
+      <span className="reward-feedback-email">
+        <span
+          ref={addressRef}
+          className="reward-feedback-address"
+          role="button"
+          tabIndex={0}
+          title="Click to copy"
+          onClick={onClick}
+          onKeyDown={onKeyDown}
+        >
+          {FEEDBACK_EMAIL}
+        </span>
+        <span className="reward-feedback-copied" aria-live="polite">
+          {showCopied ? 'Copied ✓' : ''}
+        </span>
+      </span>
+    </p>
+  )
+}
+
 // Always-there signature: bottom-left on wide screens, in the flow under
 // the day report on narrow ones. Disclaimer first, then "Feedback at" + the address
 // as plain selectable text: no mailto, no copy shortcut.
@@ -254,6 +331,49 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [showWorkCard, dismissToast])
+
+  // Phones (see the 960px CSS blocks): the completion card is centred on the
+  // ring's centre, which depends on the layout below it, so it is measured
+  // here and handed to CSS as --card-top. Clamped so the card never slides
+  // under the tabs or onto the Start/Pause button: a card too tall to be
+  // centred (the longest quotes with the feedback ask) moves only as far as
+  // it has to. Wider screens ignore --card-top and keep the centred overlay.
+  const overlayRef = useRef(null)
+  const cardRef = useRef(null)
+  const ringRef = useRef(null)
+  const tabsRef = useRef(null)
+  const startRef = useRef(null)
+  useLayoutEffect(() => {
+    const overlay = overlayRef.current
+    const card = cardRef.current
+    if (!showWorkCard || !overlay || !card) return undefined
+    const GAP = 12
+    const place = () => {
+      const ring = ringRef.current?.getBoundingClientRect()
+      const startBtn = startRef.current?.getBoundingClientRect()
+      const tabs = tabsRef.current?.getBoundingClientRect()
+      if (!ring || !startBtn || !tabs) return
+      // The overlay fills .app (absolute) or the viewport (fixed); measure
+      // from its container so the result doesn't depend on scroll.
+      const originTop = overlay.offsetParent ? overlay.offsetParent.getBoundingClientRect().top : 0
+      const height = card.offsetHeight
+      let top = ring.top + ring.height / 2 - originTop - height / 2
+      top = Math.min(top, startBtn.top - originTop - GAP - height)
+      // The tabs are fixed, so their bottom edge is the same at any scroll.
+      top = Math.max(top, tabs.bottom + GAP)
+      overlay.style.setProperty('--card-top', `${Math.round(top)}px`)
+    }
+    place()
+    window.addEventListener('resize', place)
+    // The card's height can change after it opens (the feedback ask is
+    // decided a render later), so follow its size too.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    observer?.observe(card)
+    return () => {
+      window.removeEventListener('resize', place)
+      observer?.disconnect()
+    }
+  }, [showWorkCard, rewardQuote])
 
   // Spacebar = the Start/Pause button, wherever focus is. preventDefault on
   // both keydown and keyup stops the page scrolling and stops a focused
@@ -353,11 +473,18 @@ export default function App() {
         {minuteAnnouncement}
       </p>
 
-      {/* Sibling of .content, not a child, so its z-index is measured against
-          the tabs and the control bar rather than against the ring it covers. */}
+      {/* Siblings of .content, not children, so their z-index is measured
+          against the tabs and the control bar rather than against the ring
+          they cover. The scrim and the card are separate layers so that on
+          phones the Start/Pause button can sit between them: above the
+          scrim (it still dismisses the card) but under the card. */}
+      {/* The click-outside handler lives on the scrim: the overlay that lays
+          out the card is pointer-events: none, so clicks around the card
+          land here. */}
       {showWorkCard && (
         <div
-          className={`activity-overlay ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
+          className={`activity-scrim ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
+          aria-hidden="true"
           onPointerDown={(e) => {
             scrimPressRef.current = e.target === e.currentTarget
           }}
@@ -366,24 +493,24 @@ export default function App() {
             scrimPressRef.current = false
             if (pressedOnScrim && e.target === e.currentTarget) dismissToast()
           }}
+        />
+      )}
+      {showWorkCard && (
+        <div
+          ref={overlayRef}
+          className={`activity-overlay ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
         >
           {rewardQuote ? (
-            <blockquote className="activity-card reward-card" role="alert">
+            <blockquote ref={cardRef} className="activity-card reward-card" role="alert">
               <p className="reward-label">Quote unlocked</p>
               <p className="reward-text">&ldquo;{rewardQuote}&rdquo;</p>
               <footer className="reward-attribution">Naval</footer>
               {showFeedbackAsk && (
-                <p className="reward-feedback">
-                  Enjoying the timer?
-                  <br />
-                  <a href={FEEDBACK_HREF} onClick={markFeedbackAskClicked}>
-                    Tell me what would make it better&nbsp;&rarr;
-                  </a>
-                </p>
+                <FeedbackAsk />
               )}
             </blockquote>
           ) : (
-            <div className="activity-card" role="alert">
+            <div ref={cardRef} className="activity-card" role="alert">
               <p className="activity-question">What did you do?</p>
               <div className="activity-options">
                 {ACTIVITY_OPTIONS.map((option) => (
@@ -413,7 +540,7 @@ export default function App() {
           </p>
         )}
 
-        <nav className="session-tabs" aria-label="Session type">
+        <nav ref={tabsRef} className="session-tabs" aria-label="Session type">
           {SESSION_ORDER.map((type) => (
             <button
               key={type}
@@ -427,7 +554,7 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="timer-ring">
+        <div ref={ringRef} className="timer-ring">
           <svg viewBox="0 0 300 300" className="ring-svg">
             <circle className="ring-track" cx="150" cy="150" r={RING_RADIUS} />
             <circle
@@ -449,6 +576,25 @@ export default function App() {
         </div>
         <p className="completed-count">{quoteProgressLabel(cyclePosition, quoteUnlocked)}</p>
 
+        {/* In <main>, right under the ring and the dots, so on phones it can
+            sit in the page flow above the day report instead of floating
+            over it. Wider than 960px it is position: fixed, so where it sits
+            in the markup changes nothing on screen there. One button that
+            flips between Start and Pause (also on the spacebar). Reset was
+            dropped: clicking a tab restarts that session from full length
+            anyway. */}
+        <div className="controls">
+          <button
+            ref={startRef}
+            type="button"
+            className={`control-btn control-primary ${isRunning ? 'control-running' : ''}`}
+            onClick={isRunning ? pause : start}
+            title="Space"
+          >
+            {isRunning ? 'Pause' : 'Start'}
+          </button>
+        </div>
+
         <FocusReport
           activityLog={activityLog}
           trackActivity={trackActivity}
@@ -456,20 +602,6 @@ export default function App() {
         />
         <FeedbackLink />
       </main>
-
-      <footer className="controls">
-        {/* One button that flips between Start and Pause (also on the
-            spacebar). Reset was dropped: clicking a tab restarts that
-            session from full length anyway. */}
-        <button
-          type="button"
-          className={`control-btn control-primary ${isRunning ? 'control-running' : ''}`}
-          onClick={isRunning ? pause : start}
-          title="Space"
-        >
-          {isRunning ? 'Pause' : 'Start'}
-        </button>
-      </footer>
     </div>
   )
 }
