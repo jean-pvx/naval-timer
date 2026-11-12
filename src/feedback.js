@@ -5,7 +5,6 @@ const USER = 'hello'
 const DOMAIN = ['navaltimer', 'com'].join('.')
 
 export const FEEDBACK_EMAIL = `${USER}@${DOMAIN}`
-export const FEEDBACK_HREF = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('Naval Timer feedback')}`
 
 // The post-quote ask: first unlock, then at most once a week, and never
 // again once it has been clicked.
@@ -39,4 +38,37 @@ export function claimFeedbackAsk(now = Date.now()) {
 
 export function markFeedbackAskClicked() {
   writeAskState({ ...readAskState(), clicked: true })
+}
+
+// Copies the address, for the quote card's feedback line. The async
+// clipboard API first; some browsers refuse it (Brave, non-secure pages),
+// so fall back to execCommand('copy') on a throwaway textarea. Resolves to
+// whether either one worked.
+export async function copyFeedbackEmail() {
+  try {
+    await navigator.clipboard.writeText(FEEDBACK_EMAIL)
+    return true
+  } catch {
+    return copyWithTextarea(FEEDBACK_EMAIL)
+  }
+}
+
+function copyWithTextarea(text) {
+  const previousFocus = document.activeElement
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.setAttribute('aria-hidden', 'true')
+  area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none'
+  document.body.appendChild(area)
+  area.select()
+  let copied = false
+  try {
+    copied = document.execCommand('copy')
+  } catch {
+    copied = false
+  }
+  area.remove()
+  previousFocus?.focus?.({ preventScroll: true })
+  return copied
 }
