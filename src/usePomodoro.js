@@ -51,6 +51,12 @@ export function notificationsSupported() {
   return typeof window !== 'undefined' && 'Notification' in window
 }
 
+// "denied" = the visitor clicked Block. A page can't undo that (only the
+// browser's site settings can), so the switch is hidden while it holds.
+function readNotificationsBlocked() {
+  return notificationsSupported() && Notification.permission === 'denied'
+}
+
 function readNotificationsEnabled() {
   try {
     return localStorage.getItem(NOTIFICATIONS_KEY) !== 'off'
@@ -72,12 +78,12 @@ export function notificationFor(finishedType, completedCycle) {
 
 // Called from the Start click, a real user gesture. Asks once, and only while
 // permission is still "default"; a refusal is final and never re-asked.
-function askNotificationPermission() {
+function askNotificationPermission(onAnswer) {
   try {
     if (!notificationsSupported() || Notification.permission !== 'default') return
     if (localStorage.getItem(NOTIFICATIONS_ASKED_KEY)) return
     localStorage.setItem(NOTIFICATIONS_ASKED_KEY, '1')
-    Notification.requestPermission()
+    Promise.resolve(Notification.requestPermission()).then(onAnswer, () => {})
   } catch {
     // Notifications are a nicety; never let them break Start.
   }
@@ -449,6 +455,31 @@ export function usePomodoro() {
   // Same pattern as trackActivityRef: the completion effect reads it without
   // depending on it, so flipping the switch never replays a finished session.
   const notificationsRef = useRef(notifications)
+  const [notificationsBlocked, setNotificationsBlocked] = useState(readNotificationsBlocked)
+  const refreshNotificationsBlocked = useCallback(
+    () => setNotificationsBlocked(readNotificationsBlocked()),
+    [],
+  )
+  // Re-check when the permission changes in site settings (Permissions API
+  // where it exists) and whenever the tab comes back into view (Safari).
+  useEffect(() => {
+    if (!notificationsSupported()) return undefined
+    let status = null
+    let cancelled = false
+    navigator.permissions?.query({ name: 'notifications' }).then((s) => {
+      if (cancelled) return
+      status = s
+      status.onchange = refreshNotificationsBlocked
+    }, () => {})
+    document.addEventListener('visibilitychange', refreshNotificationsBlocked)
+    window.addEventListener('focus', refreshNotificationsBlocked)
+    return () => {
+      cancelled = true
+      if (status) status.onchange = null
+      document.removeEventListener('visibilitychange', refreshNotificationsBlocked)
+      window.removeEventListener('focus', refreshNotificationsBlocked)
+    }
+  }, [refreshNotificationsBlocked])
   const setNotifications = useCallback((on) => {
     notificationsRef.current = on
     setNotificationsState(on)
@@ -471,7 +502,7 @@ export function usePomodoro() {
     // it briefly shows extra time until the next 1s tick corrects it.
     const clickTime = Date.now()
     unlockAudio()
-    if (notificationsRef.current) askNotificationPermission()
+    if (notificationsRef.current) askNotificationPermission(refreshNotificationsBlocked)
     dismissToast()
     dispatch({ type: 'START', now: clickTime })
     setNow(clickTime)
@@ -489,7 +520,7 @@ export function usePomodoro() {
       const clickTime = Date.now()
       dismissToast()
       unlockAudio()
-      if (notificationsRef.current) askNotificationPermission()
+      if (notificationsRef.current) askNotificationPermission(refreshNotificationsBlocked)
       dispatch({ type: 'SELECT_SESSION', sessionType })
       dispatch({ type: 'START', now: clickTime })
       setNow(clickTime)
@@ -576,5 +607,6 @@ export function usePomodoro() {
     setTrackActivity,
     notifications,
     setNotifications,
+    notificationsBlocked,
   }
 }

@@ -67,7 +67,7 @@ function formatDuration(totalSeconds) {
 
 // Today's Sell / Build split, with Other and the day's total kept secondary.
 // Percentages compare Sell and Build only — Other isn't part of that ratio.
-function FocusReport({ activityLog, trackActivity, onToggle, notifications, onToggleNotifications }) {
+function FocusReport({ activityLog, trackActivity, onToggle, notifications, notificationsBlocked, onToggleNotifications }) {
   const totals = summarizeToday(activityLog)
   const total = Object.values(totals).reduce((sum, seconds) => sum + seconds, 0)
   const sellBuild = totals.Sell + totals.Build
@@ -96,8 +96,9 @@ function FocusReport({ activityLog, trackActivity, onToggle, notifications, onTo
           Turn it off to skip that question and hide this recap.
         </HelpTip>
       </div>
-      {/* Hidden when the browser has no Notification API. */}
-      {notificationsSupported() && (
+      {/* Hidden when the browser has no Notification API, or the visitor
+          clicked Block (only the browser's site settings can undo that). */}
+      {notificationsSupported() && !notificationsBlocked && (
         <div className="focus-toggle-row focus-toggle-row-second">
           <label className="focus-toggle">
             <input
@@ -391,6 +392,7 @@ export default function App() {
     setTrackActivity,
     notifications,
     setNotifications,
+    notificationsBlocked,
   } = usePomodoro()
 
   const progress = 1 - timeLeft / DURATIONS[sessionType]
@@ -684,6 +686,7 @@ export default function App() {
           trackActivity={trackActivity}
           onToggle={setTrackActivity}
           notifications={notifications}
+          notificationsBlocked={notificationsBlocked}
           onToggleNotifications={setNotifications}
         />
         <FeedbackLink />
