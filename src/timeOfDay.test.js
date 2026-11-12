@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { PHASES, PHASE_CHANGES, mixLook, phaseWeights, soloWeights } from './timeOfDay.js'
+import {
+  MOON_ARC,
+  MOON_RISE,
+  MOON_SET,
+  NAVAL_HEAD,
+  PHASES,
+  PHASE_CHANGES,
+  PHASE_LOOKS,
+  PHASE_PREVIEW_MINUTES,
+  mixLook,
+  moonGlowNear,
+  moonPosition,
+  phaseWeights,
+  soloWeights,
+} from './timeOfDay.js'
 
 const at = (h, m = 0) => h * 60 + m
 const sum = (weights) => Object.values(weights).reduce((a, b) => a + b, 0)
@@ -53,6 +67,16 @@ describe('mixLook', () => {
     expect(look.imageBrightness).toBeCloseTo(0.78)
     expect(look.imageSaturate).toBeCloseTo(0.9)
     expect(look.stars).toBe(0)
+    // Naval's cutout is invisible in the day: same light as the painting.
+    expect(look.navalBrightness).toBeCloseTo(look.imageBrightness)
+    expect(look.navalSaturate).toBeCloseTo(look.imageSaturate)
+  })
+
+  it('keeps Naval at least as bright as the scene, in every phase', () => {
+    for (const phase of PHASES) {
+      const { naval, image } = PHASE_LOOKS[phase]
+      expect(naval.brightness).toBeGreaterThanOrEqual(image.brightness)
+    }
   })
 
   it('shows the full night sky only at night', () => {
@@ -60,5 +84,62 @@ describe('mixLook', () => {
     const handover = mixLook(phaseWeights(at(20, 30)))
     expect(handover.stars).toBeGreaterThan(0.4)
     expect(handover.stars).toBeLessThan(1)
+  })
+})
+
+// Every minute of the night, in order, from moonrise to moonset.
+const nightMinutes = () => {
+  const length = (MOON_SET - MOON_RISE + 24 * 60) % (24 * 60)
+  return Array.from({ length: length + 1 }, (_, i) => MOON_RISE + i)
+}
+
+describe('moonPosition', () => {
+  it('rises on the left at the horizon and sets on the right', () => {
+    const rise = moonPosition(MOON_RISE)
+    const set = moonPosition(MOON_SET)
+    expect(rise.up && set.up).toBe(true)
+    expect(rise.x).toBeCloseTo(MOON_ARC.cx - MOON_ARC.rx)
+    expect(set.x).toBeCloseTo(MOON_ARC.cx + MOON_ARC.rx)
+    expect(rise.y).toBeCloseTo(MOON_ARC.cy)
+    expect(set.y).toBeCloseTo(MOON_ARC.cy)
+  })
+
+  it('arcs: highest in the middle of the night, over Naval', () => {
+    const minutes = nightMinutes()
+    const middle = moonPosition(minutes[Math.floor(minutes.length / 2)])
+    expect(middle.y).toBeCloseTo(MOON_ARC.cy - MOON_ARC.ry)
+    expect(middle.x).toBeCloseTo(MOON_ARC.cx)
+    for (const m of minutes) expect(moonPosition(m).y).toBeGreaterThanOrEqual(middle.y - 1e-9)
+  })
+
+  it('moves steadily left to right all night: never still, never a jump', () => {
+    let previous = moonPosition(MOON_RISE)
+    for (const m of nightMinutes().slice(1)) {
+      const current = moonPosition(m)
+      const step = Math.hypot(current.x - previous.x, current.y - previous.y)
+      expect(current.x).toBeGreaterThan(previous.x)
+      expect(step).toBeGreaterThan(0.5)
+      // Under 3px a minute: 0.2% of the painting's width.
+      expect(step).toBeLessThan(3)
+      previous = current
+    }
+  })
+
+  it('is up through the night and the preview times, down in the day', () => {
+    for (const hour of [21, 22, 0, 2, 5]) expect(moonPosition(hour * 60).up).toBe(true)
+    for (const hour of [8, 12, 15, 18]) expect(moonPosition(hour * 60).up).toBe(false)
+    expect(moonPosition(PHASE_PREVIEW_MINUTES.night).up).toBe(true)
+  })
+
+  it('wraps around midnight', () => {
+    expect(moonPosition(24 * 60 + 90)).toEqual(moonPosition(90))
+  })
+})
+
+describe('moonGlowNear', () => {
+  it('dims the glow over Naval\'s head and leaves it whole in the open sky', () => {
+    expect(moonGlowNear(NAVAL_HEAD)).toBeCloseTo(0.2)
+    expect(moonGlowNear(moonPosition(22 * 60))).toBeGreaterThan(0.85)
+    expect(moonGlowNear({ x: NAVAL_HEAD.x, y: NAVAL_HEAD.y - 400 })).toBe(1)
   })
 })

@@ -71,6 +71,10 @@ export function soloWeights(phase) {
 //   painting exactly as it looked before this feature.
 // - leaves: the same for the falling leaves, so they sit in the scene's
 //   light instead of glowing on a night sky.
+// - naval: the same for Naval himself, who sits on top of every tint (cut
+//   out with his silhouette mask) so he's always the clearest thing on
+//   screen. Day matches image exactly. His coloured light per phase is
+//   .naval-light-<phase> in App.css.
 // - stars / moon: how strongly the night sky shows (0 to 1).
 // - paintings: null for a tint of the shared painting (option A). For a real
 //   painted phase (option B), e.g.
@@ -82,6 +86,7 @@ export function soloWeights(phase) {
 export const PHASE_LOOKS = {
   night: {
     image: { brightness: 0.64, saturate: 0.8 },
+    naval: { brightness: 0.9, saturate: 0.88 },
     leaves: { brightness: 0.55, saturate: 0.6 },
     stars: 1,
     moon: 1,
@@ -89,6 +94,7 @@ export const PHASE_LOOKS = {
   },
   dawn: {
     image: { brightness: 0.74, saturate: 0.8 },
+    naval: { brightness: 0.82, saturate: 0.88 },
     leaves: { brightness: 0.85, saturate: 0.85 },
     stars: 0.25,
     moon: 0.35,
@@ -96,6 +102,7 @@ export const PHASE_LOOKS = {
   },
   day: {
     image: { brightness: 0.78, saturate: 0.9 },
+    naval: { brightness: 0.78, saturate: 0.9 },
     leaves: { brightness: 1, saturate: 1 },
     stars: 0,
     moon: 0,
@@ -103,6 +110,7 @@ export const PHASE_LOOKS = {
   },
   golden: {
     image: { brightness: 0.88, saturate: 1.05 },
+    naval: { brightness: 0.88, saturate: 0.94 },
     leaves: { brightness: 1.05, saturate: 1.05 },
     stars: 0,
     moon: 0,
@@ -110,6 +118,7 @@ export const PHASE_LOOKS = {
   },
   dusk: {
     image: { brightness: 0.68, saturate: 0.82 },
+    naval: { brightness: 0.84, saturate: 0.88 },
     leaves: { brightness: 0.8, saturate: 0.85 },
     stars: 0.4,
     moon: 0.3,
@@ -124,9 +133,62 @@ export function mixLook(weights, looks = PHASE_LOOKS) {
   return {
     imageBrightness: mix((l) => l.image.brightness),
     imageSaturate: mix((l) => l.image.saturate),
+    navalBrightness: mix((l) => l.naval.brightness),
+    navalSaturate: mix((l) => l.naval.saturate),
     leavesBrightness: mix((l) => l.leaves.brightness),
     leavesSaturate: mix((l) => l.leaves.saturate),
     stars: mix((l) => l.stars),
     moon: mix((l) => l.moon),
   }
+}
+
+// A clock time that stands for each phase, for the ?time=night previews:
+// where the moon is when a phase is held still.
+export const PHASE_PREVIEW_MINUTES = {
+  night: 22 * 60,
+  dawn: 6 * 60 + 30,
+  day: 12 * 60,
+  golden: 18 * 60,
+  dusk: 19 * 60 + 45,
+}
+
+// The moon's path across the night sky, in 1542x946 painting space. Like a
+// real moon it rises on the left, arcs over the top of the sky and sets on
+// the right, moving at an even angular speed, on the same fixed local clock
+// as the phases (no location lookup). It rises from behind the far
+// mountains left of Naval, passes just over his head around 1am (tucked
+// behind his curls for a while, its glow dimmed there: see Backdrop.jsx)
+// and sets behind the mountain on the right. The open-sky mask (sky-mask-v1.png,
+// scripts/make-scene-masks.py) hides it wherever the leaves, the
+// mountains or Naval stand in front of it, so it's only ever seen in open sky.
+export const MOON_RISE = 19 * 60 + 30
+export const MOON_SET = 6 * 60 + 30
+export const MOON_ARC = { cx: 775, cy: 560, rx: 300, ry: 370, r: 17 }
+
+const NIGHT_LENGTH = (MOON_SET - MOON_RISE + DAY_MINUTES) % DAY_MINUTES
+
+// Where the moon is at a minute of the day: { x, y } in painting space, and
+// up (false while it's below the horizon, through the day). Continuous
+// while it's up; it moves under 2px a minute.
+export function moonPosition(minutes, arc = MOON_ARC) {
+  const m = ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES
+  const sinceRise = (m - MOON_RISE + DAY_MINUTES) % DAY_MINUTES
+  const up = sinceRise <= NIGHT_LENGTH
+  // Through the day it carries on below the horizon, out of sight.
+  const angle = Math.PI * (up ? sinceRise / NIGHT_LENGTH : 1 + (sinceRise - NIGHT_LENGTH) / NIGHT_LENGTH)
+  return {
+    x: arc.cx - arc.rx * Math.cos(angle),
+    y: arc.cy - arc.ry * Math.sin(angle),
+    up,
+  }
+}
+
+// Naval's head in painting space. Near it the moon's glow fades, so the
+// moon passing over him never brings back a glow behind his head.
+export const NAVAL_HEAD = { x: 770, y: 275 }
+
+// The moon's glow strength (0.2 to 1) at a point: dimmer close to his head.
+export function moonGlowNear({ x, y }) {
+  const distance = Math.hypot(x - NAVAL_HEAD.x, y - NAVAL_HEAD.y)
+  return Math.min(1, Math.max(0.2, (distance - 90) / 150))
 }

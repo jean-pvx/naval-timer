@@ -2,7 +2,8 @@
 
 Stars go only where the painting shows open sky: pale or blue pixels
 (not the red foliage, not the dark trunk), above the mountains, clear of
-Naval and of the moon glow behind his head. Coordinates are in the
+Naval and of the glow behind his head (the sun's, cancelled at night; the
+space around the timer stays quiet). Coordinates are in the
 1542x946 backdrop crop, so they line up with the painting at any screen
 size (see .painting-frame in App.css).
 
@@ -17,7 +18,7 @@ from PIL import Image, ImageFilter
 SOURCE = 'public/naval-meditating-1542.jpg'
 OUT = 'src/starMap.js'
 HORIZON = 480  # below this the mountains start
-MOON = (770, 330)  # centre of the glow behind Naval's head
+GLOW = (770, 330)  # centre of the glow behind Naval's head
 COUNT = 110
 MIN_GAP = 20
 
@@ -32,7 +33,7 @@ sky = ((g / np.maximum(r, 1) > 0.58) & (lum > 105)) | ((b > r * 0.95) & (lum > 9
 sky &= yy < HORIZON
 sky &= ~(((xx - 770) / 120) ** 2 + ((yy - 290) / 130) ** 2 < 1)  # head
 sky &= ~((xx > 590) & (xx < 950) & (yy > 370))  # shoulders
-sky &= ~(((xx - MOON[0]) / 150) ** 2 + ((yy - MOON[1]) / 150) ** 2 < 1)  # moon glow
+sky &= ~(((xx - GLOW[0]) / 150) ** 2 + ((yy - GLOW[1]) / 150) ** 2 < 1)  # the glow
 # Keep only points whose whole neighbourhood is sky: no stars on leaf edges.
 sky = np.asarray(Image.fromarray((sky * 255).astype('uint8')).filter(ImageFilter.MinFilter(9))) > 128
 
