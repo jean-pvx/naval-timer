@@ -60,8 +60,10 @@ To test the reward flow, temporarily set `DURATIONS.work` to a few seconds.
   quote and the long break. Breaks and tab switches never cancel the streak.
 - Naval's eyes: closed while focusing, open when a Focus session finishes,
   closed again only when the next Focus session starts.
-- Falling leaves: only while a quote is unlocked. Colours follow the tree's
-  palette (`LEAF_PALETTE`). Keep them far in the background, not "on the glass".
+- Falling leaves: only while a quote is unlocked. Colours come from the
+  painting (`LEAF_PALETTE`): mostly the tree's reds and oranges, plus a few
+  accents (Naval's blue, mauve, cream, teal, gold). Sizes and shapes vary.
+  Keep them far in the background, not "on the glass".
 - Clicking a tab starts that session immediately. Re-clicking the running tab
   does nothing. No confirmation prompts.
 - One Start/Pause button: Start dusty blue `#7fa3c9`, Pause dusty rose
