@@ -8,8 +8,8 @@
 // foliage. A blunt, loaded start that tapers into a ragged flick, a darker
 // under-stroke peeking out below, bristle streaks dragged along its length
 // and a paler highlight dab on top, all with edges frayed by a little noise.
-// Every tone comes from the same ramp as LEAF_PALETTE, the way the painting
-// lays crimson over deep red and catches it with orange.
+// Under-stroke and highlight are darker and paler mixes of the main colour,
+// the way the painting lays dark under bright and catches it with light.
 //
 // "depth" (0 = nearest, 1 = farthest) fakes distance: farther leaves are
 // smaller, blurrier, fainter, slower and sway less. Shapes are built once
@@ -17,32 +17,44 @@
 // re-render never reshuffles them mid-fall. Pure CSS animation, hidden
 // entirely under prefers-reduced-motion.
 
-// Colours and their shares measured from the tree's foliage in the
-// painting's upper-left (sky excluded): mostly crimson, then red-orange,
-// red, orange, deep red, and a rare touch of gold. The deep red is lifted a
-// little from the measured #6c1120, which disappears against the dark scene.
-// Each leaf's main colour follows these counts, so the proportions hold.
+// Colours measured with PIL from the painting. Mostly the tree (crimson,
+// red, deep red, magenta, red-orange, orange) plus Naval's robe; then a few
+// accents from elsewhere in the scene: gold from the sky, Naval's blue, the
+// mauve of the far mountains, the cream of the sun's glow and the lake's
+// teal. Reds ~50%, oranges ~33%, accents ~17%. The blue and purple are
+// lifted a little from the measured #2d6b90 / #504663, which vanish against
+// the dark scene. Each leaf's main colour follows these counts.
+const NAVAL_BLUE = '#3d7ea3'
+const MAUVE = '#7a6699'
+
 export const LEAF_PALETTE = [
-  { color: '#bc2a32', count: 11 }, // crimson, ~40%
-  { color: '#e06c1a', count: 5 }, // red-orange, ~19%
-  { color: '#c14320', count: 4 }, // red, ~16%
-  { color: '#df861d', count: 4 }, // orange, ~13%
-  { color: '#8a1a26', count: 3 }, // deep red, ~12%
-  { color: '#d9a83a', count: 1 }, // gold, rare
+  { color: '#bc2a32', count: 25 }, // crimson (tree)
+  { color: '#c14320', count: 12 }, // red (tree)
+  { color: '#8a1a26', count: 8 }, // deep red (tree)
+  { color: '#ac324b', count: 5 }, // magenta (tree, upper left)
+  { color: '#e06c1a', count: 13 }, // red-orange (tree)
+  { color: '#df861d', count: 11 }, // orange (tree)
+  { color: '#de7715', count: 9 }, // robe orange
+  { color: '#d9a83a', count: 4 }, // gold (sky)
+  { color: NAVAL_BLUE, count: 4 }, // Naval's blue (always shiny)
+  { color: MAUVE, count: 3 }, // mauve (mountains, always shiny)
+  { color: '#f8ebd4', count: 3 }, // cream (sun glow)
+  { color: '#468898', count: 3 }, // teal (lake)
 ]
 
-// The palette sorted dark to light. A leaf's under-stroke is the step below
-// its colour and its highlight the step above. The two ends borrow from the
-// painting itself: the measured #6c1120 shadow under deep red, and the pale
-// gold of the sky by the sun over gold.
-const TONE_RAMP = ['#6c1120', '#8a1a26', '#bc2a32', '#c14320', '#e06c1a', '#df861d', '#d9a83a', '#efc873']
+// Under-stroke = the colour darkened, highlight = the colour lifted toward
+// the sky's pale gold, so every hue gets the same layered paint look.
+function mix(hex, target, amount) {
+  const a = hex.match(/\w\w/g).map((h) => parseInt(h, 16))
+  const b = target.match(/\w\w/g).map((h) => parseInt(h, 16))
+  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * amount).toString(16).padStart(2, '0')).join('')}`
+}
 function tonesFor(color) {
-  const i = TONE_RAMP.indexOf(color)
-  return { under: TONE_RAMP[i - 1], main: color, light: TONE_RAMP[i + 1] }
+  return { under: mix(color, '#1c100e', 0.4), main: color, light: mix(color, '#fff1d6', 0.38) }
 }
 
 const LEAF_COLORS = LEAF_PALETTE.flatMap(({ color, count }) => Array(count).fill(color))
-const LEAF_COUNT = LEAF_COLORS.length // 28
+const LEAF_COUNT = LEAF_COLORS.length // 100
 
 // Small seeded PRNG (mulberry32): the same strokes on every visit.
 function seeded(seed) {
@@ -108,15 +120,16 @@ function streaks(rand, { length, width, bend }) {
   })
 }
 
-// Six stroke variants, shared by all leaves through <use>.
-const DAB_VARIANTS = Array.from({ length: 6 }, (_, v) => {
+// Twelve stroke variants, shared by all leaves through <use>: from short,
+// fat, round dabs to long thin flicks, straight or curled.
+const DAB_VARIANTS = Array.from({ length: 12 }, (_, v) => {
   const rand = seeded(1009 + v * 7919)
-  const length = 26 + rand() * 7
-  const width = 12 + rand() * 4
-  const bend = (rand() - 0.5) * 6
+  const length = 17 + rand() * 19
+  const width = Math.min(length * 0.75, 7 + rand() * 12)
+  const bend = (rand() - 0.5) * 11
   return {
     under: dab(rand, { cx: 21.5, cy: 22.4, length: length * 1.06, width: width * 1.1, bend, ragged: 2.6, steps: 8 }),
-    main: dab(rand, { length, width, bend, ragged: 2.2, steps: 8 }),
+    main: dab(rand, { length, width, bend, ragged: 1.2 + rand() * 2.4, steps: 6 + Math.floor(rand() * 5) }),
     highlight: dab(rand, {
       cx: 20 - length * 0.1,
       cy: 20 - width * 0.2 + bend * 0.5,
@@ -139,18 +152,56 @@ const DAB_VARIANTS = Array.from({ length: 6 }, (_, v) => {
   }
 })
 
-// Spread with the golden ratio so leaves never bunch up in one column or
-// fall in sync, while staying deterministic.
-const LEAVES = Array.from({ length: LEAF_COUNT }, (_, i) => ({
-  x: ((i * 0.618034 + 0.05) % 1) * 96 + 2,
-  depth: ((i * 0.381966 + 0.3) % 1) * 0.75 + 0.25,
-  delay: ((i * 0.7548777) % 1) * 28,
-  tones: tonesFor(LEAF_COLORS[(i * 11) % LEAF_COUNT]),
-  variant: (i * 5) % DAB_VARIANTS.length,
-  // A fixed lean and the odd mirrored stroke, so the six shapes don't repeat.
-  tilt: Math.round(((i * 0.2763932) % 1) * 140 - 70),
-  flip: i % 3 === 1,
-}))
+// Every property is drawn independently from a seeded generator, so the
+// layout is the same on every visit but has no visible lattice. (Stepping x,
+// delay and colour by fixed ratios made the leaves fall in clear diagonals.)
+// x is stratified, one leaf per 1% column in shuffled order, so the screen
+// fills evenly without any column bunching up.
+const leafRand = seeded(4242)
+function shuffled(list) {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(leafRand() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+const SHINY_SHARE = 0.25 // a quarter shine; blue and mauve always do
+const shuffledColors = shuffled(LEAF_COLORS)
+const columns = shuffled(Array.from({ length: LEAF_COUNT }, (_, i) => i))
+const alwaysShiny = (color) => color === NAVAL_BLUE || color === MAUVE
+const extraShiny = new Set(
+  shuffled(shuffledColors.map((c, i) => (alwaysShiny(c) ? -1 : i)).filter((i) => i >= 0)).slice(
+    0,
+    Math.max(0, Math.round(LEAF_COUNT * SHINY_SHARE) - shuffledColors.filter(alwaysShiny).length),
+  ),
+)
+// Filling the screen: a third of the leaves are already partway down when
+// they appear (negative delay, softened by the 2.5s fade-in of .leaves);
+// the rest start from the top within 14s. Fall speed is unchanged.
+const PREFALLEN_SHARE = 1 / 3
+const START_WINDOW = 14 // seconds
+const fallSeconds = (depth) => 22 + depth * 12
+const LEAVES = shuffledColors.map((color, i) => {
+  const depth = 0.25 + leafRand() * 0.75
+  const delay =
+    leafRand() < PREFALLEN_SHARE ? -leafRand() * fallSeconds(depth) * 0.8 : leafRand() * START_WINDOW
+  return {
+    x: ((columns[i] + leafRand()) / LEAF_COUNT) * 96 + 2,
+    depth,
+    delay,
+    tones: tonesFor(color),
+    variant: Math.floor(leafRand() * DAB_VARIANTS.length),
+    // Own size on top of depth, and a squash or stretch, so no two match.
+    scale: 0.65 + leafRand() * 0.7,
+    stretch: 0.7 + leafRand() * 0.6,
+    // A fixed lean and the odd mirrored stroke, so the shapes don't repeat.
+    tilt: Math.round(leafRand() * 140 - 70),
+    flip: leafRand() < 0.35,
+    // Catches the sun now and then as it turns.
+    shiny: alwaysShiny(color) || extraShiny.has(i),
+  }
+})
 
 // Symbols, the clip for the streaks and the edge-fraying filter, defined
 // once. Not display:none: some browsers then skip the filter and clip paths.
@@ -201,8 +252,8 @@ export default function FallingLeaves() {
     <div className="leaves">
       <LeafDefs />
       {LEAVES.map((leaf, i) => {
-        const size = Math.round(30 - leaf.depth * 12) // 27px near, 18px far
-        const fall = 22 + leaf.depth * 12 // seconds top to bottom
+        const size = Math.round((30 - leaf.depth * 12) * leaf.scale) // ~12px to ~36px
+        const fall = fallSeconds(leaf.depth) // seconds top to bottom
         const sway = 4.5 + leaf.depth * 2 // seconds per side-to-side swing
         return (
           <span
@@ -218,13 +269,16 @@ export default function FallingLeaves() {
             }}
           >
             <svg
-              className="leaf-shape"
+              className={leaf.shiny ? 'leaf-shape leaf-shiny' : 'leaf-shape'}
               viewBox="0 0 40 40"
               width={size}
               height={size}
               style={{
-                animationDuration: `${sway}s`,
-                animationDelay: `${-leaf.delay}s`,
+                // Shiny leaves run a second animation (leaf-shine) beside the sway.
+                animationDuration: leaf.shiny ? `${sway}s, 4.2s` : `${sway}s`,
+                animationDelay: leaf.shiny
+                  ? `${-Math.abs(leaf.delay)}s, ${(-Math.abs(leaf.delay) * 0.37).toFixed(1)}s`
+                  : `${-Math.abs(leaf.delay)}s`,
                 '--leaf-under': leaf.tones.under,
                 '--leaf-main': leaf.tones.main,
                 '--leaf-light': leaf.tones.light,
@@ -232,7 +286,7 @@ export default function FallingLeaves() {
             >
               <use
                 href={`#leaf-dab-${leaf.variant}`}
-                transform={`rotate(${leaf.tilt} 20 20)${leaf.flip ? ' translate(40 0) scale(-1 1)' : ''}`}
+                transform={`rotate(${leaf.tilt} 20 20) translate(20 20) scale(1 ${leaf.stretch.toFixed(2)}) translate(-20 -20)${leaf.flip ? ' translate(40 0) scale(-1 1)' : ''}`}
               />
             </svg>
           </span>

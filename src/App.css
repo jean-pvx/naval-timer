@@ -244,6 +244,20 @@
   animation-direction: alternate;
 }
 
+/* Naval's blue leaves only: a short flash of sunlight every few seconds, as if the
+   leaf turned its face to the sun. Runs alongside the sway. */
+.leaf-shiny {
+  animation-name: leaf-sway, leaf-shine;
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: alternate, normal;
+}
+
+@keyframes leaf-shine {
+  0%, 38%, 62%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.9) saturate(1.2) drop-shadow(0 0 3px rgba(255, 230, 170, 0.85)); }
+}
+
 @keyframes leaves-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -436,20 +450,39 @@
 /* Replaces the plain toast after a Focus session — stays up until the user
    logs what they did or presses any button (see logActivity / dismissToast
    in usePomodoro.js). Sits below .session-tabs and .controls on purpose: the
-   card is skippable, so those stay readable and clickable over the scrim. */
+   card is skippable, so those stay readable and clickable over the scrim.
+   (On phones the card itself goes above them; see the 960px block.) */
+.activity-scrim,
 .activity-overlay {
   position: fixed;
   inset: 0;
   z-index: 8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  background: rgba(8, 6, 5, 0.5);
   animation: toast-in 0.4s ease;
   transition: opacity 0.4s ease;
 }
 
+/* The dimming layer. Its own element (not the card's background) so that
+   on phones the in-flow Start/Pause button can sit above it but below the
+   card; see the max-width: 960px block. */
+.activity-scrim {
+  background: rgba(8, 6, 5, 0.5);
+}
+
+/* Lays out the card. Clicks outside the card fall through to the scrim
+   underneath, which blocks them just as before. */
+.activity-overlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  pointer-events: none;
+}
+
+.activity-overlay .activity-card {
+  pointer-events: auto;
+}
+
+.activity-scrim.toast-fading,
 .activity-overlay.toast-fading {
   opacity: 0;
   transform: none;
@@ -651,6 +684,10 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.focus-toggle-row-second {
+  margin-top: 0.4rem;
 }
 
 .help-tip {
@@ -907,23 +944,89 @@
   color: rgba(245, 239, 230, 0.55);
 }
 
-.reward-feedback a {
+/* Keeps the address and its "Copied" note together on one line. */
+.reward-feedback-email {
+  position: relative;
+  display: inline-block;
+}
+
+/* Looks like the link it replaced, but it is selectable text: clicking
+   copies it, dragging selects it as usual. */
+.reward-feedback-address {
   color: rgba(245, 239, 230, 0.8);
   text-decoration: underline;
   text-decoration-color: rgba(245, 239, 230, 0.3);
   text-underline-offset: 3px;
+  cursor: pointer;
+  user-select: text;
+  -webkit-user-select: text;
+  border-radius: 2px;
   transition: color 0.25s ease, text-decoration-color 0.25s ease;
 }
 
-.reward-feedback a:hover,
-.reward-feedback a:focus-visible {
+.reward-feedback-address:hover,
+.reward-feedback-address:focus-visible {
   color: var(--accent);
   text-decoration-color: var(--accent);
+}
+
+/* Floats just under the address, in the card's bottom padding, so showing
+   it never changes the card's height or moves anything. */
+.reward-feedback-copied {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 0.2rem;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  pointer-events: none;
 }
 
 /* Below this width the corner would collide with the centred control bar,
    so the report drops into the flow under the cycle progress instead. */
 @media (max-width: 960px) {
+  /* The Start/Pause button joins the flow here too, right under the ring
+     and the dots, so the report and the corner lines follow below it
+     instead of sliding underneath it. It keeps its z-index (position:
+     relative, since .content has no stacking context of its own) so it
+     stays above the completion scrim and still dismisses the card. */
+  .content {
+    padding-bottom: clamp(1.5rem, 4vh, 3rem);
+  }
+  .controls {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    margin-top: 0.25rem;
+  }
+  /* The tabs stay on top of everything, the in-flow button (which can
+     scroll up under them) and the card included: they are the one way out
+     that is always in the same place. Same z-index as the card, later in
+     the markup, so they win. */
+  .session-tabs {
+    z-index: 10;
+  }
+  /* The completion card sits over the ring, not centred on the screen, so
+     the button right under the ring stays visible and clickable below it.
+     Here (short screens, landscape) it goes just under the tabs; upright
+     phones centre it on the ring, see the min-height: 600px block.
+     z-index 10 puts the card above the in-flow button (9), so the button
+     never lands on the card's own buttons; the scrim stays at 8, under the
+     button, so the button still dismisses the card. A card taller than the
+     room left (landscape, very small phones) scrolls inside itself. */
+  .activity-overlay {
+    z-index: 10;
+    align-items: flex-start;
+    padding-top: calc(var(--tabs-top) + 3.25rem);
+  }
+  .activity-card {
+    max-height: calc(100dvh - var(--tabs-top) - 4.75rem);
+    overflow-y: auto;
+  }
   .focus-corner {
     position: static;
     margin-top: 0.75rem;
@@ -945,9 +1048,24 @@
   }
 }
 
+/* Upright phones: the card scrolls with the page (absolute in .app, not
+   fixed), so it keeps clear of the button even if the page was scrolled
+   down when the session ended. Its vertical centre lines up with the
+   ring's centre: --card-top is measured in App.jsx, which also keeps the
+   card clear of the tabs and of the Start/Pause button. The fallback is
+   the old spot just under the tabs. */
+@media (max-width: 960px) and (min-height: 600px) {
+  .activity-overlay {
+    position: absolute;
+    padding-top: var(--card-top, calc(var(--tabs-top) + 3.25rem));
+  }
+}
+
 @media (max-width: 420px) {
-  .content {
-    padding-bottom: calc(var(--tabs-top) + 6.5rem);
+  /* Same padding as the Sell / Build card, so the longest quotes still end
+     above the Start/Pause button on a 375px-wide phone. */
+  .reward-card {
+    padding: 1.75rem 1.5rem;
   }
   .control-primary {
     min-width: 11rem;
