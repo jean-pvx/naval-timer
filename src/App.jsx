@@ -9,7 +9,7 @@ import {
   usePomodoro,
 } from './usePomodoro.js'
 import Backdrop from './Backdrop.jsx'
-import { previewLeaves } from './preview.js'
+import { previewLeaves, previewShooting } from './preview.js'
 import {
   FEEDBACK_EMAIL,
   claimFeedbackAsk,
@@ -328,6 +328,7 @@ export default function App() {
 
   // ?leaves=1 previews the leaves without finishing a cycle (see preview.js).
   const [forceLeaves] = useState(previewLeaves)
+  const [forceShooting] = useState(previewShooting)
 
   const progress = 1 - timeLeft / DURATIONS[sessionType]
   const dots = getDotStates(cyclePosition, quoteUnlocked)
@@ -458,7 +459,12 @@ export default function App() {
 
   return (
     <div className={`app session-${sessionType}`}>
-      <Backdrop eyesOpen={eyesOpen} showLeaves={quoteUnlocked || forceLeaves} />
+      <Backdrop
+        eyesOpen={eyesOpen}
+        reward={quoteUnlocked}
+        forceLeaves={forceLeaves}
+        forceShooting={forceShooting}
+      />
 
       {showToast && <div className="finish-flash" aria-hidden="true" />}
 
