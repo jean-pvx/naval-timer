@@ -550,6 +550,10 @@
   gap: 0.4rem;
 }
 
+.focus-toggle-row-second {
+  margin-top: 0.4rem;
+}
+
 .help-tip {
   display: inline-flex;
 }

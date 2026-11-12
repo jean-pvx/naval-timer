@@ -5,6 +5,7 @@ import {
   SESSION_LABELS,
   SESSION_ORDER,
   WORK_SESSIONS_PER_CYCLE,
+  notificationsSupported,
   usePomodoro,
 } from './usePomodoro.js'
 import FallingLeaves from './FallingLeaves.jsx'
@@ -68,7 +69,7 @@ function formatDuration(totalSeconds) {
 
 // Today's Sell / Build split, with Other and the day's total kept secondary.
 // Percentages compare Sell and Build only — Other isn't part of that ratio.
-function FocusReport({ activityLog, trackActivity, onToggle }) {
+function FocusReport({ activityLog, trackActivity, onToggle, notifications, notificationsBlocked, onToggleNotifications }) {
   const totals = summarizeToday(activityLog)
   const total = Object.values(totals).reduce((sum, seconds) => sum + seconds, 0)
   const sellBuild = totals.Sell + totals.Build
@@ -97,6 +98,22 @@ function FocusReport({ activityLog, trackActivity, onToggle }) {
           Turn it off to skip that question and hide this recap.
         </HelpTip>
       </div>
+      {/* Hidden when the browser has no Notification API, or the visitor
+          clicked Block (only the browser's site settings can undo that). */}
+      {notificationsSupported() && !notificationsBlocked && (
+        <div className="focus-toggle-row focus-toggle-row-second">
+          <label className="focus-toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={notifications}
+              onChange={(event) => onToggleNotifications(event.target.checked)}
+            />
+            <span className="focus-toggle-track" aria-hidden="true" />
+            Notifications
+          </label>
+        </div>
+      )}
     </div>
   )
 }
@@ -304,6 +321,9 @@ export default function App() {
     activityLog,
     trackActivity,
     setTrackActivity,
+    notifications,
+    setNotifications,
+    notificationsBlocked,
   } = usePomodoro()
 
   // ?leaves=1 previews the leaves without finishing a cycle (see preview.js).
@@ -599,6 +619,9 @@ export default function App() {
           activityLog={activityLog}
           trackActivity={trackActivity}
           onToggle={setTrackActivity}
+          notifications={notifications}
+          notificationsBlocked={notificationsBlocked}
+          onToggleNotifications={setNotifications}
         />
         <FeedbackLink />
       </main>
