@@ -176,21 +176,32 @@ const extraShiny = new Set(
     Math.max(0, Math.round(LEAF_COUNT * SHINY_SHARE) - shuffledColors.filter(alwaysShiny).length),
   ),
 )
-const LEAVES = shuffledColors.map((color, i) => ({
-  x: ((columns[i] + leafRand()) / LEAF_COUNT) * 96 + 2,
-  depth: 0.25 + leafRand() * 0.75,
-  delay: leafRand() * 34,
-  tones: tonesFor(color),
-  variant: Math.floor(leafRand() * DAB_VARIANTS.length),
-  // Own size on top of depth, and a squash or stretch, so no two match.
-  scale: 0.65 + leafRand() * 0.7,
-  stretch: 0.7 + leafRand() * 0.6,
-  // A fixed lean and the odd mirrored stroke, so the shapes don't repeat.
-  tilt: Math.round(leafRand() * 140 - 70),
-  flip: leafRand() < 0.35,
-  // Catches the sun now and then as it turns.
-  shiny: alwaysShiny(color) || extraShiny.has(i),
-}))
+// Filling the screen: a third of the leaves are already partway down when
+// they appear (negative delay, softened by the 2.5s fade-in of .leaves);
+// the rest start from the top within 14s. Fall speed is unchanged.
+const PREFALLEN_SHARE = 1 / 3
+const START_WINDOW = 14 // seconds
+const fallSeconds = (depth) => 22 + depth * 12
+const LEAVES = shuffledColors.map((color, i) => {
+  const depth = 0.25 + leafRand() * 0.75
+  const delay =
+    leafRand() < PREFALLEN_SHARE ? -leafRand() * fallSeconds(depth) * 0.8 : leafRand() * START_WINDOW
+  return {
+    x: ((columns[i] + leafRand()) / LEAF_COUNT) * 96 + 2,
+    depth,
+    delay,
+    tones: tonesFor(color),
+    variant: Math.floor(leafRand() * DAB_VARIANTS.length),
+    // Own size on top of depth, and a squash or stretch, so no two match.
+    scale: 0.65 + leafRand() * 0.7,
+    stretch: 0.7 + leafRand() * 0.6,
+    // A fixed lean and the odd mirrored stroke, so the shapes don't repeat.
+    tilt: Math.round(leafRand() * 140 - 70),
+    flip: leafRand() < 0.35,
+    // Catches the sun now and then as it turns.
+    shiny: alwaysShiny(color) || extraShiny.has(i),
+  }
+})
 
 // Symbols, the clip for the streaks and the edge-fraying filter, defined
 // once. Not display:none: some browsers then skip the filter and clip paths.
@@ -242,7 +253,7 @@ export default function FallingLeaves() {
       <LeafDefs />
       {LEAVES.map((leaf, i) => {
         const size = Math.round((30 - leaf.depth * 12) * leaf.scale) // ~12px to ~36px
-        const fall = 22 + leaf.depth * 12 // seconds top to bottom
+        const fall = fallSeconds(leaf.depth) // seconds top to bottom
         const sway = 4.5 + leaf.depth * 2 // seconds per side-to-side swing
         return (
           <span
@@ -266,8 +277,8 @@ export default function FallingLeaves() {
                 // Shiny leaves run a second animation (leaf-shine) beside the sway.
                 animationDuration: leaf.shiny ? `${sway}s, 4.2s` : `${sway}s`,
                 animationDelay: leaf.shiny
-                  ? `${-leaf.delay}s, ${(-leaf.delay * 0.37).toFixed(1)}s`
-                  : `${-leaf.delay}s`,
+                  ? `${-Math.abs(leaf.delay)}s, ${(-Math.abs(leaf.delay) * 0.37).toFixed(1)}s`
+                  : `${-Math.abs(leaf.delay)}s`,
                 '--leaf-under': leaf.tones.under,
                 '--leaf-main': leaf.tones.main,
                 '--leaf-light': leaf.tones.light,
