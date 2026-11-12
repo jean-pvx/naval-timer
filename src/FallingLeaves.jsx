@@ -164,6 +164,8 @@ const LEAVES = Array.from({ length: LEAF_COUNT }, (_, i) => ({
   // A fixed lean and the odd mirrored stroke, so the six shapes don't repeat.
   tilt: Math.round(((i * 0.2763932) % 1) * 140 - 70),
   flip: i % 3 === 1,
+  // 1 leaf in 6 catches the sun now and then as it turns.
+  shiny: i % 6 === 3,
 }))
 
 // Symbols, the clip for the streaks and the edge-fraying filter, defined
@@ -232,13 +234,16 @@ export default function FallingLeaves() {
             }}
           >
             <svg
-              className="leaf-shape"
+              className={leaf.shiny ? 'leaf-shape leaf-shiny' : 'leaf-shape'}
               viewBox="0 0 40 40"
               width={size}
               height={size}
               style={{
-                animationDuration: `${sway}s`,
-                animationDelay: `${-leaf.delay}s`,
+                // Shiny leaves run a second animation (leaf-shine) beside the sway.
+                animationDuration: leaf.shiny ? `${sway}s, 4.2s` : `${sway}s`,
+                animationDelay: leaf.shiny
+                  ? `${-leaf.delay}s, ${(-leaf.delay * 0.37).toFixed(1)}s`
+                  : `${-leaf.delay}s`,
                 '--leaf-under': leaf.tones.under,
                 '--leaf-main': leaf.tones.main,
                 '--leaf-light': leaf.tones.light,

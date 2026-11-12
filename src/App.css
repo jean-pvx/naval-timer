@@ -122,6 +122,20 @@
   animation-direction: alternate;
 }
 
+/* 1 leaf in 6: a short flash of sunlight every few seconds, as if the
+   leaf turned its face to the sun. Runs alongside the sway. */
+.leaf-shiny {
+  animation-name: leaf-sway, leaf-shine;
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: alternate, normal;
+}
+
+@keyframes leaf-shine {
+  0%, 38%, 62%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.9) saturate(1.2) drop-shadow(0 0 3px rgba(255, 230, 170, 0.85)); }
+}
+
 @keyframes leaves-in {
   from { opacity: 0; }
   to { opacity: 1; }
