@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ACTIVITY_OPTIONS,
   DURATIONS,
@@ -321,6 +321,49 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [showWorkCard, dismissToast])
 
+  // Phones (see the 960px CSS blocks): the completion card is centred on the
+  // ring's centre, which depends on the layout below it, so it is measured
+  // here and handed to CSS as --card-top. Clamped so the card never slides
+  // under the tabs or onto the Start/Pause button: a card too tall to be
+  // centred (the longest quotes with the feedback ask) moves only as far as
+  // it has to. Wider screens ignore --card-top and keep the centred overlay.
+  const overlayRef = useRef(null)
+  const cardRef = useRef(null)
+  const ringRef = useRef(null)
+  const tabsRef = useRef(null)
+  const startRef = useRef(null)
+  useLayoutEffect(() => {
+    const overlay = overlayRef.current
+    const card = cardRef.current
+    if (!showWorkCard || !overlay || !card) return undefined
+    const GAP = 12
+    const place = () => {
+      const ring = ringRef.current?.getBoundingClientRect()
+      const startBtn = startRef.current?.getBoundingClientRect()
+      const tabs = tabsRef.current?.getBoundingClientRect()
+      if (!ring || !startBtn || !tabs) return
+      // The overlay fills .app (absolute) or the viewport (fixed); measure
+      // from its container so the result doesn't depend on scroll.
+      const originTop = overlay.offsetParent ? overlay.offsetParent.getBoundingClientRect().top : 0
+      const height = card.offsetHeight
+      let top = ring.top + ring.height / 2 - originTop - height / 2
+      top = Math.min(top, startBtn.top - originTop - GAP - height)
+      // The tabs are fixed, so their bottom edge is the same at any scroll.
+      top = Math.max(top, tabs.bottom + GAP)
+      overlay.style.setProperty('--card-top', `${Math.round(top)}px`)
+    }
+    place()
+    window.addEventListener('resize', place)
+    // The card's height can change after it opens (the feedback ask is
+    // decided a render later), so follow its size too.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    observer?.observe(card)
+    return () => {
+      window.removeEventListener('resize', place)
+      observer?.disconnect()
+    }
+  }, [showWorkCard, rewardQuote])
+
   // Spacebar = the Start/Pause button, wherever focus is. preventDefault on
   // both keydown and keyup stops the page scrolling and stops a focused
   // button (e.g. the tab you just clicked) from also being "pressed" by
@@ -419,11 +462,18 @@ export default function App() {
         {minuteAnnouncement}
       </p>
 
-      {/* Sibling of .content, not a child, so its z-index is measured against
-          the tabs and the control bar rather than against the ring it covers. */}
+      {/* Siblings of .content, not children, so their z-index is measured
+          against the tabs and the control bar rather than against the ring
+          they cover. The scrim and the card are separate layers so that on
+          phones the Start/Pause button can sit between them: above the
+          scrim (it still dismisses the card) but under the card. */}
+      {/* The click-outside handler lives on the scrim: the overlay that lays
+          out the card is pointer-events: none, so clicks around the card
+          land here. */}
       {showWorkCard && (
         <div
-          className={`activity-overlay ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
+          className={`activity-scrim ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
+          aria-hidden="true"
           onPointerDown={(e) => {
             scrimPressRef.current = e.target === e.currentTarget
           }}
@@ -432,9 +482,15 @@ export default function App() {
             scrimPressRef.current = false
             if (pressedOnScrim && e.target === e.currentTarget) dismissToast()
           }}
+        />
+      )}
+      {showWorkCard && (
+        <div
+          ref={overlayRef}
+          className={`activity-overlay ${toastPhase === 'fading' ? 'toast-fading' : ''}`}
         >
           {rewardQuote ? (
-            <blockquote className="activity-card reward-card" role="alert">
+            <blockquote ref={cardRef} className="activity-card reward-card" role="alert">
               <p className="reward-label">Quote unlocked</p>
               <p className="reward-text">&ldquo;{rewardQuote}&rdquo;</p>
               <footer className="reward-attribution">Naval</footer>
@@ -449,7 +505,7 @@ export default function App() {
               )}
             </blockquote>
           ) : (
-            <div className="activity-card" role="alert">
+            <div ref={cardRef} className="activity-card" role="alert">
               <p className="activity-question">What did you do?</p>
               <div className="activity-options">
                 {ACTIVITY_OPTIONS.map((option) => (
@@ -479,7 +535,7 @@ export default function App() {
           </p>
         )}
 
-        <nav className="session-tabs" aria-label="Session type">
+        <nav ref={tabsRef} className="session-tabs" aria-label="Session type">
           {SESSION_ORDER.map((type) => (
             <button
               key={type}
@@ -493,7 +549,7 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="timer-ring">
+        <div ref={ringRef} className="timer-ring">
           <svg viewBox="0 0 300 300" className="ring-svg">
             <circle className="ring-track" cx="150" cy="150" r={RING_RADIUS} />
             <circle
@@ -515,6 +571,25 @@ export default function App() {
         </div>
         <p className="completed-count">{quoteProgressLabel(cyclePosition, quoteUnlocked)}</p>
 
+        {/* In <main>, right under the ring and the dots, so on phones it can
+            sit in the page flow above the day report instead of floating
+            over it. Wider than 960px it is position: fixed, so where it sits
+            in the markup changes nothing on screen there. One button that
+            flips between Start and Pause (also on the spacebar). Reset was
+            dropped: clicking a tab restarts that session from full length
+            anyway. */}
+        <div className="controls">
+          <button
+            ref={startRef}
+            type="button"
+            className={`control-btn control-primary ${isRunning ? 'control-running' : ''}`}
+            onClick={isRunning ? pause : start}
+            title="Space"
+          >
+            {isRunning ? 'Pause' : 'Start'}
+          </button>
+        </div>
+
         <FocusReport
           activityLog={activityLog}
           trackActivity={trackActivity}
@@ -522,20 +597,6 @@ export default function App() {
         />
         <FeedbackLink />
       </main>
-
-      <footer className="controls">
-        {/* One button that flips between Start and Pause (also on the
-            spacebar). Reset was dropped: clicking a tab restarts that
-            session from full length anyway. */}
-        <button
-          type="button"
-          className={`control-btn control-primary ${isRunning ? 'control-running' : ''}`}
-          onClick={isRunning ? pause : start}
-          title="Space"
-        >
-          {isRunning ? 'Pause' : 'Start'}
-        </button>
-      </footer>
     </div>
   )
 }
