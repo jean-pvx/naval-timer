@@ -33,7 +33,10 @@ lasting rule, add it here in the same change.
 - `src/usePomodoro.js`: timer state machine (`useReducer`), durations,
   `REWARD_QUOTES`, activity log. Timestamp-based countdown, never a
   decrementing `setInterval`.
-- `src/App.jsx`: UI, including `FocusReport`, `HelpTip`, `FallingLeaves`.
+- `src/App.jsx`: UI, including `FocusReport`, `HelpTip`.
+- `src/FallingLeaves.jsx`: the painterly falling leaves and `LEAF_PALETTE`.
+- `src/preview.js`: hidden preview switches (`?leaves=1`). Visual only,
+  never touch timer state or localStorage.
 - `src/feedback.js`: builds the feedback address at runtime so the full
   string never appears in `dist/` (check with `grep -r hello@navaltimer dist`).
 - `public/_headers`: cache rules. Images are cached 30 days, so a changed
@@ -57,8 +60,10 @@ To test the reward flow, temporarily set `DURATIONS.work` to a few seconds.
   quote and the long break. Breaks and tab switches never cancel the streak.
 - Naval's eyes: closed while focusing, open when a Focus session finishes,
   closed again only when the next Focus session starts.
-- Falling leaves: only while a quote is unlocked. Colours follow the tree's
-  palette (`LEAF_PALETTE`). Keep them far in the background, not "on the glass".
+- Falling leaves: only while a quote is unlocked. Colours come from the
+  painting (`LEAF_PALETTE`): mostly the tree's reds and oranges, plus a few
+  accents (Naval's blue, mauve, cream, teal, gold). Sizes and shapes vary.
+  Keep them far in the background, not "on the glass".
 - Clicking a tab starts that session immediately. Re-clicking the running tab
   does nothing. No confirmation prompts.
 - One Start/Pause button: Start dusty blue `#7fa3c9`, Pause dusty rose
