@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DURATIONS, initialPomodoroState, pomodoroReducer } from './usePomodoro.js'
+import { DURATIONS, initialPomodoroState, notificationFor, pomodoroReducer } from './usePomodoro.js'
 
 // These tests exercise the reducer directly — no React, no DOM, no timers —
 // because the cycle math (manual tab switch vs. natural completion, the
@@ -189,5 +189,22 @@ describe('START / PAUSE', () => {
     expect(paused.isRunning).toBe(false)
     expect(paused.endTimestamp).toBeNull()
     expect(paused.remaining).toBe(DURATIONS.work - 2)
+  })
+})
+
+describe('notificationFor', () => {
+  it('says the Pomodoro is done', () => {
+    expect(notificationFor('work', false)).toEqual({ title: 'Pomodoro complete', body: 'Time for a break.' })
+  })
+  it('says a quote is unlocked after the 3rd Pomodoro', () => {
+    expect(notificationFor('work', true)).toEqual({
+      title: 'Quote unlocked',
+      body: 'Naval has something to tell you.',
+    })
+  })
+  it('says the break is over, short or long', () => {
+    const over = { title: "Break's over", body: 'Ready for the next Pomodoro?' }
+    expect(notificationFor('shortBreak', false)).toEqual(over)
+    expect(notificationFor('longBreak', false)).toEqual(over)
   })
 })
