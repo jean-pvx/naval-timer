@@ -24,6 +24,8 @@
 // teal. Reds ~50%, oranges ~33%, accents ~17%. The blue and purple are
 // lifted a little from the measured #2d6b90 / #504663, which vanish against
 // the dark scene. Each leaf's main colour follows these counts.
+const NAVAL_BLUE = '#3d7ea3'
+
 export const LEAF_PALETTE = [
   { color: '#bc2a32', count: 9 }, // crimson (tree)
   { color: '#c14320', count: 4 }, // red (tree)
@@ -33,7 +35,7 @@ export const LEAF_PALETTE = [
   { color: '#df861d', count: 4 }, // orange (tree)
   { color: '#de7715', count: 3 }, // robe orange
   { color: '#d9a83a', count: 1 }, // gold (sky)
-  { color: '#3d7ea3', count: 2 }, // Naval's blue
+  { color: NAVAL_BLUE, count: 2 }, // Naval's blue (the only shiny ones)
   { color: '#7a6699', count: 1 }, // mauve (mountains)
   { color: '#f8ebd4', count: 1 }, // cream (sun glow)
   { color: '#468898', count: 1 }, // teal (lake)
@@ -164,8 +166,8 @@ const LEAVES = Array.from({ length: LEAF_COUNT }, (_, i) => ({
   // A fixed lean and the odd mirrored stroke, so the six shapes don't repeat.
   tilt: Math.round(((i * 0.2763932) % 1) * 140 - 70),
   flip: i % 3 === 1,
-  // 1 leaf in 6 catches the sun now and then as it turns.
-  shiny: i % 6 === 3,
+  // Only Naval's blue catches the sun now and then as it turns.
+  shiny: LEAF_COLORS[(i * 11) % LEAF_COUNT] === NAVAL_BLUE,
 }))
 
 // Symbols, the clip for the streaks and the edge-fraying filter, defined

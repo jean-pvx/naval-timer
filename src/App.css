@@ -122,7 +122,7 @@
   animation-direction: alternate;
 }
 
-/* 1 leaf in 6: a short flash of sunlight every few seconds, as if the
+/* Naval's blue leaves only: a short flash of sunlight every few seconds, as if the
    leaf turned its face to the sun. Runs alongside the sway. */
 .leaf-shiny {
   animation-name: leaf-sway, leaf-shine;
