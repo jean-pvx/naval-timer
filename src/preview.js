@@ -4,7 +4,10 @@
 // localStorage. They combine: ?time=night&leaves=1.
 //
 //   ?leaves=1         show the falling leaves right away (normally they need
-//                     3 finished Pomodoros)
+//                     3 finished Pomodoros), whatever the time of day
+//   ?shooting=1       show the shooting-star shower right away, whatever the
+//                     time of day (normally it replaces the leaves while the
+//                     stars are out): try ?shooting=1&time=night
 //   ?time=night       hold the backdrop in one phase: night, dawn, day,
 //                     golden or dusk
 //   ?time=20:30       pretend it's that local time (24-hour), e.g. to see a
@@ -21,6 +24,10 @@ function readParams() {
 
 export function previewLeaves() {
   return readParams().get('leaves') === '1'
+}
+
+export function previewShooting() {
+  return readParams().get('shooting') === '1'
 }
 
 // { phase } or { minutes } (after midnight), or null to follow the clock.

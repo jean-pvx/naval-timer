@@ -367,6 +367,53 @@
   }
 }
 
+/* Leaves and shooting stars hand over to each other through a time-of-day
+   crossfade (showerWeight in timeOfDay.js), at the phases' own slow pace.
+   A wrapper, because .leaves animates its own opacity in. */
+.leaves-fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 90s linear;
+}
+
+/* The shooting-star shower (src/ShootingStars.jsx), inside .painting-frame:
+   behind Naval and the overlay, far behind the ring, tabs and card, seen
+   only through the open-sky mask. All meteors share one 23s cycle and take
+   turns: each flies the first 5% of it (about 1.15s), then waits, invisible,
+   while the others fly. Never two at once (see ShootingStars.jsx). */
+.shooting-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: leaves-in 2.5s ease both;
+}
+.shooting-stars-fade {
+  transition: opacity 90s linear;
+}
+.meteor {
+  opacity: 0;
+  animation-name: meteor;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes meteor {
+  0% { transform: translateX(0); opacity: 0; }
+  0.6% { opacity: 1; }
+  3.4% { opacity: 1; }
+  5% { transform: translateX(var(--meteor-travel)); opacity: 0; }
+  100% { transform: translateX(var(--meteor-travel)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shooting-stars {
+    display: none;
+  }
+}
+
 /* Deliberately no z-index: the tabs live in here but need to sit ABOVE the
    completion scrim, while the ring sits below it. A z-index here would trap
    both in one stacking context and make that impossible. Tree order alone

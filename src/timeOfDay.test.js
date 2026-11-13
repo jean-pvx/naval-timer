@@ -12,6 +12,7 @@ import {
   moonGlowNear,
   moonPosition,
   phaseWeights,
+  showerWeight,
   soloWeights,
 } from './timeOfDay.js'
 
@@ -141,5 +142,34 @@ describe('moonGlowNear', () => {
     expect(moonGlowNear(NAVAL_HEAD)).toBeCloseTo(0.2)
     expect(moonGlowNear(moonPosition(22 * 60))).toBeGreaterThan(0.85)
     expect(moonGlowNear({ x: NAVAL_HEAD.x, y: NAVAL_HEAD.y - 400 })).toBe(1)
+  })
+})
+
+describe('showerWeight', () => {
+  const shower = (weights) => showerWeight(mixLook(weights))
+
+  it('is shooting stars while the stars are out, leaves in the day', () => {
+    expect(shower(soloWeights('night'))).toBe(1)
+    expect(shower(soloWeights('dusk'))).toBe(1)
+    expect(shower(soloWeights('dawn'))).toBe(1)
+    expect(shower(soloWeights('day'))).toBe(0)
+    expect(shower(soloWeights('golden'))).toBe(0)
+  })
+
+  it('hands over through a crossfade, never with both at full, never a jump', () => {
+    let previous = shower(phaseWeights(0))
+    let partial = 0
+    for (let m = 1; m <= 24 * 60; m += 1) {
+      const current = shower(phaseWeights(m))
+      expect(current).toBeGreaterThanOrEqual(0)
+      expect(current).toBeLessThanOrEqual(1)
+      // The leaves show at 1 - current: at most one of the two is at full.
+      expect(current === 1 && 1 - current === 1).toBe(false)
+      expect(Math.abs(current - previous)).toBeLessThan(0.06)
+      if (current > 0 && current < 1) partial += 1
+      previous = current
+    }
+    // Both handovers (golden into dusk, dawn into day) take a while.
+    expect(partial).toBeGreaterThan(20)
   })
 })

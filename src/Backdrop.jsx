@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import FallingLeaves from './FallingLeaves.jsx'
+import ShootingStars from './ShootingStars.jsx'
 import { previewTime } from './preview.js'
 import { STARS } from './starMap.js'
 import { SUN_GLOW, SUN_GLOW_STOPS } from './sunGlow.js'
@@ -13,6 +14,7 @@ import {
   moonGlowNear,
   moonPosition,
   phaseWeights,
+  showerWeight,
   soloWeights,
 } from './timeOfDay.js'
 
@@ -260,12 +262,18 @@ function NightSky({ stars, moon, moonAt }) {
 
 // Everything behind the timer: the painting, graded for the visitor's time
 // of day, the night sky, Naval on top of it all, the legibility overlay and
-// the falling leaves. Memoised: App re-renders every second, this only
-// needs to when its two props flip or the clock moves on a minute.
-function Backdrop({ eyesOpen, showLeaves }) {
+// the reward once the 3rd Pomodoro unlocks a quote: falling leaves by day,
+// a shower of shooting stars while the stars are out, handing over through
+// a crossfade (showerWeight). ?leaves=1 and ?shooting=1 force one on for a
+// preview. Memoised: App re-renders every second, this only needs to when
+// its props flip or the clock moves on a minute.
+function Backdrop({ eyesOpen, reward, forceLeaves, forceShooting }) {
   const { weights, minutes } = useTimeOfDay()
   const look = mixLook(weights)
   const showSky = look.stars > 0 || look.moon > 0
+  const shower = showerWeight(look)
+  const leavesOpacity = forceLeaves ? 1 : reward ? 1 - shower : 0
+  const showerOpacity = forceShooting ? 1 : reward ? shower : 0
   // A painted phase (option B) has its own Naval: the cutout fades out
   // under it.
   const painted = PHASES.reduce((sum, phase) => sum + (PHASE_LOOKS[phase].paintings ? weights[phase] : 0), 0)
@@ -312,6 +320,7 @@ function Backdrop({ eyesOpen, showLeaves }) {
           ),
         ])}
         {showSky && <NightSky stars={look.stars} moon={look.moon} moonAt={moonPosition(minutes)} />}
+        {showerOpacity > 0 && <ShootingStars opacity={showerOpacity} />}
       </div>
 
       {painted < 1 && (
@@ -319,7 +328,11 @@ function Backdrop({ eyesOpen, showLeaves }) {
       )}
 
       <div className="backdrop-overlay" />
-      {showLeaves && <FallingLeaves />}
+      {leavesOpacity > 0 && (
+        <div className="leaves-fade" style={{ opacity: leavesOpacity }}>
+          <FallingLeaves />
+        </div>
+      )}
     </div>
   )
 }

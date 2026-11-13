@@ -193,3 +193,14 @@ export function moonGlowNear({ x, y }) {
   const distance = Math.hypot(x - NAVAL_HEAD.x, y - NAVAL_HEAD.y)
   return Math.min(1, Math.max(0.2, (distance - 90) / 150))
 }
+
+// When the 3rd Pomodoro unlocks a quote: how much of the reward is the
+// shooting-star shower (1) rather than the falling leaves (0). Shooting
+// stars whenever the stars are out (night, and dusk and dawn while stars
+// still show); leaves in the day and at golden hour. Through a crossfade
+// one hands over to the other (leaves at 1 - this), never both at full.
+export const SHOWER_FULL_AT_STARS = 0.25
+
+export function showerWeight(look) {
+  return Math.min(1, Math.max(0, look.stars / SHOWER_FULL_AT_STARS))
+}

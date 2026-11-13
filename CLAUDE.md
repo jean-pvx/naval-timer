@@ -35,8 +35,10 @@ lasting rule, add it here in the same change.
   decrementing `setInterval`.
 - `src/App.jsx`: UI, including `FocusReport`, `HelpTip`.
 - `src/FallingLeaves.jsx`: the painterly falling leaves and `LEAF_PALETTE`.
-- `src/preview.js`: hidden preview switches (`?leaves=1`, `?time=night`,
-  `?time=20:30`). Visual only, never touch timer state or localStorage.
+- `src/ShootingStars.jsx`: the shooting-star shower that replaces the leaves
+  while the stars are out (`showerWeight` in `src/timeOfDay.js`).
+- `src/preview.js`: hidden preview switches (`?leaves=1`, `?shooting=1`,
+  `?time=night`, `?time=20:30`). Visual only, never touch timer state or localStorage.
 - `src/Backdrop.jsx`: painting, time-of-day tints, night sky and moon, Naval
   cutout, overlay, leaves.
 - `src/timeOfDay.js`: phase schedule, `PHASE_LOOKS` and the moon's path
@@ -75,6 +77,9 @@ To test the reward flow, temporarily set `DURATIONS.work` to a few seconds.
   painting (`LEAF_PALETTE`): mostly the tree's reds and oranges, plus a few
   accents (Naval's blue, mauve, cream, teal, gold). Sizes and shapes vary.
   Keep them far in the background, not "on the glass".
+- While the stars are out (night, and dusk or dawn with stars), the quote's
+  reward is a shower of shooting stars instead of the leaves: same lifetime,
+  open sky only, never over Naval. Never both at full strength.
 - Clicking a tab starts that session immediately. Re-clicking the running tab
   does nothing. No confirmation prompts.
 - One Start/Pause button: Start dusty blue `#7fa3c9`, Pause dusty rose
