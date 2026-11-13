@@ -8,7 +8,7 @@ import {
   notificationsSupported,
   usePomodoro,
 } from './usePomodoro.js'
-import FallingLeaves from './FallingLeaves.jsx'
+import Backdrop from './Backdrop.jsx'
 import { previewLeaves } from './preview.js'
 import {
   FEEDBACK_EMAIL,
@@ -470,32 +470,7 @@ export default function App() {
 
   return (
     <div className={`app session-${sessionType}`}>
-      <div className="backdrop" aria-hidden="true">
-        {/* Both images stay mounted so the crossfade is instant and never
-            has to wait on a fetch — only opacity toggles when eyesOpen
-            flips (Focus session ends -> eyes open; next Focus starts ->
-            eyes close again). They're ~500KB each, so the one that isn't
-            needed until the first session ends is dropped to low priority
-            rather than racing the visible one for bandwidth. */}
-        <img
-          src="/naval-meditating-1542.jpg"
-          srcSet="/naval-meditating-800.jpg 800w, /naval-meditating-1542.jpg 1542w"
-          sizes="100vw"
-          alt=""
-          fetchPriority="high"
-          className={`backdrop-image ${eyesOpen ? '' : 'backdrop-image-active'}`}
-        />
-        <img
-          src="/naval-open-eyes-1542.jpg"
-          srcSet="/naval-open-eyes-800.jpg 800w, /naval-open-eyes-1542.jpg 1542w"
-          sizes="100vw"
-          alt=""
-          fetchPriority="low"
-          className={`backdrop-image ${eyesOpen ? 'backdrop-image-active' : ''}`}
-        />
-        <div className="backdrop-overlay" />
-        {(quoteUnlocked || forceLeaves) && <FallingLeaves />}
-      </div>
+      <Backdrop eyesOpen={eyesOpen} showLeaves={quoteUnlocked || forceLeaves} />
 
       {showToast && <div className="finish-flash" aria-hidden="true" />}
 
