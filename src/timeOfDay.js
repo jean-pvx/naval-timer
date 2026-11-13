@@ -159,7 +159,7 @@ export const PHASE_PREVIEW_MINUTES = {
 // from behind the far mountains left of Naval, climbs through the canopy,
 // peaks above the top of the screen around 1am (only its light comes in
 // then, by design) and comes down through the branches to set behind the
-// mountain on the right. The open-sky mask (sky-mask-v1.png,
+// mountain on the right. The open-sky mask (sky-mask-v2.png,
 // scripts/make-scene-masks.py) hides it wherever the leaves, the
 // mountains or Naval stand in front of it, so it's only ever seen in open sky.
 export const MOON_RISE = 19 * 60 + 30

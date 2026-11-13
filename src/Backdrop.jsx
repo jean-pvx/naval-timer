@@ -23,12 +23,12 @@ const DEFAULT_PAINTINGS = {
   closed: {
     src: '/naval-meditating-1542.jpg',
     srcSet: '/naval-meditating-800.jpg 800w, /naval-meditating-1542.jpg 1542w',
-    mask: '/naval-mask-v1.png',
+    mask: '/naval-mask-v2.png',
   },
   open: {
     src: '/naval-open-eyes-1542.jpg',
     srcSet: '/naval-open-eyes-800.jpg 800w, /naval-open-eyes-1542.jpg 1542w',
-    mask: '/naval-open-eyes-mask-v1.png',
+    mask: '/naval-open-eyes-mask-v2.png',
   },
 }
 
@@ -202,7 +202,7 @@ function NightSky({ stars, moon, moonAt }) {
         </filter>
         <mask id="open-sky" maskUnits="userSpaceOnUse" x="0" y="0" width="1542" height="946">
           <image
-            href="/sky-mask-v1.png"
+            href="/sky-mask-v2.png"
             x="0"
             y="0"
             width="1542"

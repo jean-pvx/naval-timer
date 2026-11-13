@@ -1,12 +1,12 @@
 """Masks for the time-of-day backdrop, in the shared 1542x946 crop.
 
-  public/naval-mask-v1.png  Naval's silhouette (head, body, robe, down to the
-  public/naval-open-eyes-mask-v1.png
+  public/naval-mask-v2.png  Naval's silhouette (head, body, robe, down to the
+  public/naval-open-eyes-mask-v2.png
                             lotus), one per painting. Backdrop.jsx lays a
                             copy of the painting, cut to this shape, over the
                             time-of-day tints, so he stays the clearest thing
                             on screen (issue #14).
-  public/sky-mask-v1.png    The open sky: bright sky between the leaves,
+  public/sky-mask-v2.png    The open sky: bright sky between the leaves,
                             above the mountains, never Naval. The moon is
                             drawn through it, so it rises from behind the
                             mountains, slips behind the leaves and sets
@@ -16,7 +16,7 @@
 
 Run from the repo root:  python3 scripts/make-scene-masks.py
 Needs Pillow and numpy. Same output every run. If a mask changes, bump the
--v1 in its filename here and in Backdrop.jsx / App.css: images are cached
+-vN in its filename here and in Backdrop.jsx / App.css: images are cached
 for 30 days (public/_headers).
 """
 import math
@@ -26,9 +26,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 CLOSED = 'public/naval-meditating-1542.jpg'
 OPEN = 'public/naval-open-eyes-1542.jpg'
-NAVAL_OUT = 'public/naval-mask-v1.png'
-NAVAL_OPEN_OUT = 'public/naval-open-eyes-mask-v1.png'
-SKY_OUT = 'public/sky-mask-v1.png'
+NAVAL_OUT = 'public/naval-mask-v2.png'
+NAVAL_OPEN_OUT = 'public/naval-open-eyes-mask-v2.png'
+SKY_OUT = 'public/sky-mask-v2.png'
 GLOW_OUT = 'src/sunGlow.js'
 W, H = 1542, 946
 
@@ -60,6 +60,9 @@ yy, xx = np.mgrid[0:H, 0:W]
 # box, connected to his chest. The box stops at the top of the lotus, where
 # the dark seat and rocks would carry the fill off across the ground.
 LOTUS_TOP = 745
+# Pockets of sky enclosed by his outline: under his left earlobe, and the
+# sliver between his right arm and his body (x, y, rx, ry).
+SKY_POCKETS = [(816, 352, 16, 16), (683, 556, 24, 50)]
 
 
 def silhouette(rgb, lum):
@@ -73,11 +76,21 @@ def silhouette(rgb, lum):
     # knee), then fill what's enclosed.
     closed = np.asarray(to_img(mask).filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.MinFilter(15))) > 128
     filled = fill_holes(closed)
-    # But the sliver of sky between his left arm and his body is enclosed
-    # too: drop pale gold sky from what the filling added (his skin
-    # highlights are blue, the robe's are orange).
+    # But bits of sky get enclosed too: the sliver between his right arm and
+    # his body, and the patch under his left earlobe. Drop sky from what the
+    # closing and filling added. The sky there runs from pale gold to peach
+    # and cream: light, warm and only mildly saturated. His skin highlights
+    # are blue (b > r) and the robe's are deep orange (b far below g).
+    # Only in those two spots: elsewhere the same colours are his skin
+    # highlights (forehead, shoulder) and the robe's gold edge.
+    lum_ = rgb @ [0.299, 0.587, 0.114]
     sky_like = (r > 225) & (g > 170) & (b > 80) & (b < g - 30)
-    filled &= ~(sky_like & ~mask)
+    pale = (lum_ > 165) & (r > b) & (g > 150) & (b > 95) & (r - b < 150)
+    pockets = np.zeros_like(mask)
+    for (cx, cy, rx, ry) in SKY_POCKETS:
+        pockets |= pale & (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 < 1)
+    filled &= ~((sky_like | pockets) & ~mask)
+    pockets &= ~mask
     # The sunlit rim of the robe on his left shoulder and left knee is as
     # bright as the sky; it's orange, the sky beside it is pale. Patched by
     # hand: orange pixels in those two spots are robe.
@@ -85,7 +98,9 @@ def silhouette(rgb, lum):
         spot = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 < 1
         filled |= spot & (r > 180) & (b < 120) & (g < 200)
     filled = np.asarray(to_img(filled).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))) > 128
-    return fill_holes(filled) & (yy < LOTUS_TOP)
+    # The final fill would close the arm-gap pocket again (it's fully
+    # enclosed), so the two pockets are taken out after it too.
+    return fill_holes(filled) & ~pockets & (yy < LOTUS_TOP)
 
 
 def save_mask(mask, path):
