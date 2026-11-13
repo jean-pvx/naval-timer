@@ -6,6 +6,13 @@ const DOMAIN = ['navaltimer', 'com'].join('.')
 
 export const FEEDBACK_EMAIL = `${USER}@${DOMAIN}`
 
+// The project's X profile, assembled the same way for the same reason: the
+// full URL never appears as one string in the built files.
+const X_HOST = ['x', 'com'].join('.')
+const X_HANDLE = ['naval', 'timer'].join('')
+
+export const X_PROFILE_URL = ['https:', '', X_HOST, X_HANDLE].join('/')
+
 // The post-quote ask: first unlock, then at most once a week, and never
 // again once it has been clicked.
 const ASK_KEY = 'naval-timer-feedback-ask'
