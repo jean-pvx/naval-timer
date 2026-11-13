@@ -195,12 +195,21 @@ function NightSky({ stars, moon, moonAt }) {
           <stop offset="0%" stopColor="#fff8ea" stopOpacity="0.9" />
           <stop offset="100%" stopColor="#fff8ea" stopOpacity="0" />
         </radialGradient>
-        <mask id="moon-crescent">
-          <circle cx="0" cy="0" r={r} fill="#fff" />
-          <circle cx={r * 0.5} cy={-r * 0.25} r={r * 0.92} fill="#000" />
-        </mask>
+        {/* The mask's leaf edges are hard pixels; a slight blur lets the
+            branches cut across the moon like paint instead of jagged blocks. */}
+        <filter id="open-sky-soften" x="0" y="0" width="100%" height="100%">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
         <mask id="open-sky" maskUnits="userSpaceOnUse" x="0" y="0" width="1542" height="946">
-          <image href="/sky-mask-v1.png" x="0" y="0" width="1542" height="946" preserveAspectRatio="none" />
+          <image
+            href="/sky-mask-v1.png"
+            x="0"
+            y="0"
+            width="1542"
+            height="946"
+            preserveAspectRatio="none"
+            filter="url(#open-sky-soften)"
+          />
         </mask>
       </defs>
       <g className="night-stars" style={{ opacity: stars }}>
@@ -233,7 +242,15 @@ function NightSky({ stars, moon, moonAt }) {
               fill="url(#moon-glow)"
               style={{ opacity: moonGlowNear(moonAt) }}
             />
-            <circle cx="0" cy="0" r={r} fill="#f1ecdc" mask="url(#moon-crescent)" />
+            {/* The full moon: a texture made by scripts/make-moon.py, its
+                disc (radius 114 of 240px) scaled to radius r here. */}
+            <image
+              href="/moon-v1.png"
+              x={-r * (120 / 114)}
+              y={-r * (120 / 114)}
+              width={r * (240 / 114)}
+              height={r * (240 / 114)}
+            />
           </g>
         </g>
       )}
