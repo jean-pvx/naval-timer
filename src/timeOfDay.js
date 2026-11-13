@@ -155,15 +155,16 @@ export const PHASE_PREVIEW_MINUTES = {
 // The moon's path across the night sky, in 1542x946 painting space. Like a
 // real moon it rises on the left, arcs over the top of the sky and sets on
 // the right, moving at an even angular speed, on the same fixed local clock
-// as the phases (no location lookup). It rises from behind the far
-// mountains left of Naval, passes just over his head around 1am (tucked
-// behind his curls for a while, its glow dimmed there: see Backdrop.jsx)
-// and sets behind the mountain on the right. The open-sky mask (sky-mask-v1.png,
+// as the phases (no location lookup). A full moon on a tall arc: it rises
+// from behind the far mountains left of Naval, climbs through the canopy,
+// peaks above the top of the screen around 1am (only its light comes in
+// then, by design) and comes down through the branches to set behind the
+// mountain on the right. The open-sky mask (sky-mask-v1.png,
 // scripts/make-scene-masks.py) hides it wherever the leaves, the
 // mountains or Naval stand in front of it, so it's only ever seen in open sky.
 export const MOON_RISE = 19 * 60 + 30
 export const MOON_SET = 6 * 60 + 30
-export const MOON_ARC = { cx: 775, cy: 560, rx: 300, ry: 370, r: 17 }
+export const MOON_ARC = { cx: 775, cy: 600, rx: 300, ry: 562, r: 30 }
 
 const NIGHT_LENGTH = (MOON_SET - MOON_RISE + DAY_MINUTES) % DAY_MINUTES
 
