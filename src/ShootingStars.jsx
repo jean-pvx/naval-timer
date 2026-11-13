@@ -8,7 +8,7 @@ import { STARS } from './starMap.js'
 // Drawn in the painting's own 1542x946 coordinates inside .painting-frame,
 // behind Naval and the legibility overlay, so they stay far in the
 // background, behind the ring, the tabs and the card. Seen only through the
-// open-sky mask (sky-mask-v1.png): they streak across open sky and slip
+// open-sky mask (sky-mask-v2.png): they streak across open sky and slip
 // behind the leaves, the mountains and Naval, never over them.
 //
 // Streaks fly in mixed directions, some down to the right, some down to the
@@ -163,7 +163,7 @@ export default function ShootingStars({ opacity = 1 }) {
           <stop offset="100%" stopColor="#fffaf0" stopOpacity="0" />
         </radialGradient>
         <mask id="meteor-sky" maskUnits="userSpaceOnUse" x="0" y="0" width="1542" height="946">
-          <image href="/sky-mask-v1.png" x="0" y="0" width="1542" height="946" preserveAspectRatio="none" />
+          <image href="/sky-mask-v2.png" x="0" y="0" width="1542" height="946" preserveAspectRatio="none" />
         </mask>
       </defs>
       <g className="shooting-stars-fade" mask="url(#meteor-sky)" style={{ opacity }}>
