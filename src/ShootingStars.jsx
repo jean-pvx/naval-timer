@@ -11,15 +11,26 @@ import { STARS } from './starMap.js'
 // open-sky mask (sky-mask-v1.png): they streak across open sky and slip
 // behind the leaves, the mountains and Naval, never over them.
 //
-// Like a real meteor shower, every streak flies away from one radiant point
-// high above the top left of the painting. Each one is centred on a star of
+// Streaks fly in mixed directions, some down to the right, some down to the
+// left, at varied angles, so the sky never looks combed in one direction.
+// Each one is centred on a star of
 // the night sky (starMap.js), so it always crosses open sky mid-flight, and
 // none pass through the quiet space around the timer. Pure CSS animation,
 // built once from a seeded generator so a re-render never reshuffles them,
 // and hidden entirely under prefers-reduced-motion.
 
-const RADIANT = { x: -150, y: -320 }
-const COUNT = 44
+// A light rain: several streak at once, but two in the air together never
+// cross or pass close (crossing paths should feel like a rare sign, not the
+// norm). All lanes share one CYCLE: each starts in its own slot, about 0.65s
+// apart (half the first version's 44-lane storm), and a flight lasts FLIGHT
+// seconds (the first 5% of the cycle: @keyframes meteor in App.css), so two
+// or three are up together.
+const COUNT = 36
+export const CYCLE = 23
+export const FLIGHT = CYCLE * 0.05
+const SLOT = CYCLE / COUNT
+// How close two streaks in the air together may come, in painting px.
+export const CLEARANCE = 40
 
 // Small seeded PRNG (mulberry32), as in FallingLeaves.jsx.
 function seeded(seed) {
@@ -38,20 +49,18 @@ function buildMeteors() {
   // sky, the gaps in the canopy and the right sky all get their share.
   const anchors = STARS.filter((_, i) => i % Math.floor(STARS.length / COUNT) === 0).slice(0, COUNT)
   return anchors.map(([x, y], i) => {
-    const dx = x - RADIANT.x
-    const dy = y - RADIANT.y
-    const distance = Math.hypot(dx, dy)
-    const ux = dx / distance
-    const uy = dy / distance
-    // About one in six is a bright fireball: longer, thicker, with a glow.
-    const bright = random() < 0.17
+    // Always heading downward: 15-65 degrees below the horizon, to the
+    // right or to the left, about half each way.
+    const fall = ((15 + random() * 50) * Math.PI) / 180
+    const leftward = random() < 0.5
+    const ux = Math.cos(fall) * (leftward ? -1 : 1)
+    const uy = Math.sin(fall)
+    // One lane in six is a bright fireball: longer, thicker, with a glow.
+    const bright = i % 6 === 2
     const travel = (bright ? 380 : 230) + random() * 160
     const length = (bright ? 170 : 90) + random() * 70
     // Starts a little before the star so it's mid-flight when it crosses it.
     const start = { x: x - ux * travel * 0.55, y: y - uy * travel * 0.55 }
-    // A cycle of 3.5 to 8 seconds; the flight is the first 16% of it, so
-    // about 0.6 to 1.3 seconds. With 44 lanes, several streak at any moment.
-    const cycle = 3.5 + random() * 4.5
     return {
       key: i,
       x: start.x,
@@ -61,14 +70,77 @@ function buildMeteors() {
       length,
       width: bright ? 3.4 : 1.6 + random() * 0.9,
       bright,
-      cycle,
-      // Negative delays: the shower is already under way when it appears.
-      delay: -random() * cycle,
+      cycle: CYCLE,
     }
   })
 }
 
-export const METEORS = buildMeteors()
+// A streak's whole path in painting space: from its tail at launch to its
+// head when it fades.
+export function meteorPath(m) {
+  const rad = (m.angle * Math.PI) / 180
+  const ux = Math.cos(rad)
+  const uy = Math.sin(rad)
+  return [
+    { x: m.x - ux * m.length, y: m.y - uy * m.length },
+    { x: m.x + ux * m.travel, y: m.y + uy * m.travel },
+  ]
+}
+
+function pointToSegment(p, [a, b]) {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)))
+  return Math.hypot(p.x - (a.x + k * dx), p.y - (a.y + k * dy))
+}
+
+function crosses([a, b], [c, d]) {
+  const side = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+}
+
+// The closest two streaks' paths come (0 if they cross).
+export function pathGap(m1, m2) {
+  const s1 = meteorPath(m1)
+  const s2 = meteorPath(m2)
+  if (crosses(s1, s2)) return 0
+  return Math.min(...s1.map((p) => pointToSegment(p, s2)), ...s2.map((p) => pointToSegment(p, s1)))
+}
+
+// Seconds between two start times on the looping cycle.
+export function apart(t1, t2) {
+  const d = Math.abs(t1 - t2) % CYCLE
+  return Math.min(d, CYCLE - d)
+}
+
+// Who flies when: each slot (with a little jitter, so the rhythm doesn't
+// tick like a clock) goes to a lane, in shuffled order, that stays clear of
+// every streak in the air at the same time.
+function schedule(meteors, seed = 61) {
+  const random = seeded(seed)
+  const left = meteors.map((_, i) => i)
+  for (let i = left.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[left[i], left[j]] = [left[j], left[i]]
+  }
+  const placed = []
+  for (let slot = 0; slot < meteors.length; slot++) {
+    const start = slot * SLOT + random() * SLOT * 0.4
+    const clear = (lane) =>
+      placed.every((other) => apart(start, other.start) >= FLIGHT || pathGap(meteors[lane], other) >= CLEARANCE)
+    const pick = left.findIndex(clear)
+    // A dead end: try the next shuffle (deterministic, found at build time).
+    if (pick === -1) return schedule(meteors, seed + 1)
+    const lane = left.splice(pick, 1)[0]
+    // Negative delays: the shower is already under way when it appears.
+    meteors[lane].delay = -start
+    meteors[lane].start = start
+    placed.push(meteors[lane])
+  }
+  return meteors
+}
+
+export const METEORS = schedule(buildMeteors())
 
 export default function ShootingStars({ opacity = 1 }) {
   return (

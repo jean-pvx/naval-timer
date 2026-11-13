@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { METEORS } from './ShootingStars.jsx'
+import { CLEARANCE, FLIGHT, METEORS, apart, pathGap } from './ShootingStars.jsx'
 import { STARS } from './starMap.js'
 
 describe('shooting stars', () => {
-  it('is a feast: dozens of lanes, a few bright fireballs', () => {
-    expect(METEORS.length).toBeGreaterThanOrEqual(40)
+  it('is a gentle rain: about three dozen lanes, a few bright fireballs', () => {
+    expect(METEORS.length).toBeLessThanOrEqual(40)
     const bright = METEORS.filter((m) => m.bright).length
-    expect(bright).toBeGreaterThan(2)
+    expect(bright).toBeGreaterThan(0)
     expect(bright).toBeLessThan(METEORS.length / 3)
   })
 
@@ -19,20 +19,31 @@ describe('shooting stars', () => {
     }
   })
 
-  it('flies like a shower: all away from one radiant, down and across', () => {
+  it('falls in mixed directions: always downward, both left and right', () => {
     for (const m of METEORS) {
-      // Heading down-right, away from the radiant above the top left.
       expect(m.angle).toBeGreaterThan(0)
-      expect(m.angle).toBeLessThan(90)
+      expect(m.angle).toBeLessThan(180)
     }
+    expect(METEORS.some((m) => m.angle < 90)).toBe(true)
+    expect(METEORS.some((m) => m.angle > 90)).toBe(true)
   })
 
-  it('is lively but quick: each flight lasts about a second', () => {
-    for (const m of METEORS) {
-      const flight = m.cycle * 0.16
-      expect(flight).toBeGreaterThan(0.5)
-      expect(flight).toBeLessThan(1.4)
-      expect(m.delay).toBeLessThanOrEqual(0)
+  it('is unhurried: each flight lasts a bit over a second', () => {
+    expect(FLIGHT).toBeGreaterThan(1)
+    expect(FLIGHT).toBeLessThan(1.4)
+    for (const m of METEORS) expect(m.delay).toBeLessThanOrEqual(0)
+  })
+
+  it('lets several fly at once, but never two crossing or close', () => {
+    let together = 0
+    for (let i = 0; i < METEORS.length; i++) {
+      for (let j = i + 1; j < METEORS.length; j++) {
+        if (apart(METEORS[i].start, METEORS[j].start) < FLIGHT) {
+          together++
+          expect(pathGap(METEORS[i], METEORS[j])).toBeGreaterThanOrEqual(CLEARANCE)
+        }
+      }
     }
+    expect(together).toBeGreaterThan(5)
   })
 })
