@@ -12,6 +12,7 @@ import Backdrop from './Backdrop.jsx'
 import { previewLeaves, previewShooting } from './preview.js'
 import {
   FEEDBACK_EMAIL,
+  X_PROFILE_URL,
   claimFeedbackAsk,
   copyFeedbackEmail,
   markFeedbackAskClicked,
@@ -290,11 +291,22 @@ function FeedbackAsk() {
 
 // Always-there signature: bottom-left on wide screens, in the flow under
 // the day report on narrow ones. Disclaimer first, then "Feedback at" + the address
-// as plain selectable text: no mailto, no copy shortcut.
+// as plain selectable text: no mailto, no copy shortcut. "Fan project" is
+// also a hidden link to the project's X profile; it is styled to look like
+// plain text (see .site-disclaimer-link).
 function FeedbackLink() {
   return (
     <div className="feedback-link">
-      <p className="site-disclaimer">Fan project</p>
+      <p className="site-disclaimer">
+        <a
+          className="site-disclaimer-link"
+          href={X_PROFILE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Fan project
+        </a>
+      </p>
       <p className="feedback-link-line">
         Feedback at <span className="feedback-link-address">{FEEDBACK_EMAIL}</span>
       </p>

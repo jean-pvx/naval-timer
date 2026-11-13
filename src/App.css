@@ -1051,6 +1051,39 @@
   color: rgba(245, 239, 230, 0.82);
 }
 
+/* "Fan project" links to the project's X profile but must not look like a
+   link: same colour, size and weight, no underline, no pointer until hover.
+   The padding widens the tap target (the text is tiny) and the negative
+   margin cancels it, so nothing moves. */
+.site-disclaimer-link {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  margin: -0.25rem -0.5rem;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: none;
+  cursor: default;
+  border-radius: 3px;
+  transition: color 0.25s ease;
+}
+
+.site-disclaimer-link:hover {
+  cursor: pointer;
+  color: rgba(245, 239, 230, 0.95);
+}
+
+.site-disclaimer-link:focus-visible {
+  outline: 2px solid rgba(245, 239, 230, 0.7);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-disclaimer-link {
+    transition: none;
+  }
+}
+
 /* Deliberately a step quieter than the disclaimer: the eye reads one
    line, and finds this one only when it looks for it. */
 .feedback-link-line {
